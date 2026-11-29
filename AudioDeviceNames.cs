@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 namespace GrawlixUtility;
 
 internal sealed record AudioDeviceInfo(string Id, string Name);
-internal readonly record struct AudioEndpointVolumeState(string Id, bool Muted, float Volume);
 
 internal static class AudioDeviceNames
 {
@@ -11,7 +10,6 @@ internal static class AudioDeviceNames
     private static readonly Guid DeviceEnumeratorInterfaceId = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
     private static readonly Guid DeviceInterfaceId = new("D666063F-1587-4E43-81F1-B948E807363F");
     private static readonly Guid PropertyStoreInterfaceId = new("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
-    private static readonly Guid EndpointVolumeInterfaceId = new("5CDF2C82-841E-4546-9722-0CF74078229A");
     private static readonly PropertyKey DeviceFriendlyNameKey = new(
         new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
 
@@ -49,75 +47,6 @@ internal static class AudioDeviceNames
             if (device is not null && Marshal.IsComObject(device)) Marshal.FinalReleaseComObject(device);
             if (enumerator is not null && Marshal.IsComObject(enumerator)) Marshal.FinalReleaseComObject(enumerator);
         }
-    }
-
-    public static IReadOnlyList<AudioEndpointVolumeState> GetDefaultCaptureEndpointVolumes()
-    {
-        IMMDeviceEnumerator? enumerator = null;
-        var endpoints = new List<AudioEndpointVolumeState>();
-        try
-        {
-            var enumeratorType = Type.GetTypeFromCLSID(DeviceEnumeratorClassId, throwOnError: true)!;
-            enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(enumeratorType)!;
-            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var role in new[] { AudioDeviceRole.Multimedia, AudioDeviceRole.Communications })
-            {
-                IMMDevice? device = null;
-                IAudioEndpointVolume? volume = null;
-                try
-                {
-                    if (enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, role, out device) < 0 || device is null) continue;
-                    if (device.GetId(out var id) < 0 || !seenIds.Add(id)) continue;
-                    volume = ActivateEndpointVolume(device);
-                    Marshal.ThrowExceptionForHR(volume.GetMute(out var muted));
-                    Marshal.ThrowExceptionForHR(volume.GetMasterVolumeLevelScalar(out var scalar));
-                    endpoints.Add(new AudioEndpointVolumeState(id, muted, scalar));
-                }
-                catch { }
-                finally
-                {
-                    if (volume is not null && Marshal.IsComObject(volume)) Marshal.FinalReleaseComObject(volume);
-                    if (device is not null && Marshal.IsComObject(device)) Marshal.FinalReleaseComObject(device);
-                }
-            }
-        }
-        catch { }
-        finally
-        {
-            if (enumerator is not null && Marshal.IsComObject(enumerator)) Marshal.FinalReleaseComObject(enumerator);
-        }
-        return endpoints;
-    }
-
-    public static void SetCaptureEndpointVolume(string id, float scalar)
-    {
-        IMMDeviceEnumerator? enumerator = null;
-        IMMDevice? device = null;
-        IAudioEndpointVolume? volume = null;
-        try
-        {
-            var enumeratorType = Type.GetTypeFromCLSID(DeviceEnumeratorClassId, throwOnError: true)!;
-            enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(enumeratorType)!;
-            Marshal.ThrowExceptionForHR(enumerator.GetDevice(id, out device));
-            volume = ActivateEndpointVolume(device);
-            var eventContext = Guid.Empty;
-            Marshal.ThrowExceptionForHR(volume.SetMasterVolumeLevelScalar(Math.Clamp(scalar, 0f, 1f), ref eventContext));
-        }
-        finally
-        {
-            if (volume is not null && Marshal.IsComObject(volume)) Marshal.FinalReleaseComObject(volume);
-            if (device is not null && Marshal.IsComObject(device)) Marshal.FinalReleaseComObject(device);
-            if (enumerator is not null && Marshal.IsComObject(enumerator)) Marshal.FinalReleaseComObject(enumerator);
-        }
-    }
-
-    private static IAudioEndpointVolume ActivateEndpointVolume(IMMDevice device)
-    {
-        var interfaceId = EndpointVolumeInterfaceId;
-        Marshal.ThrowExceptionForHR(device.Activate(ref interfaceId, 23, IntPtr.Zero, out var instance));
-        try { return (IAudioEndpointVolume)Marshal.GetObjectForIUnknown(instance); }
-        finally { Marshal.Release(instance); }
     }
 
     [DllImport("ole32.dll")]
@@ -166,31 +95,6 @@ internal static class AudioDeviceNames
         [PreserveSig] int OpenPropertyStore(uint accessMode, out IPropertyStore propertyStore);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         [PreserveSig] int GetState(out uint state);
-    }
-
-    [ComImport]
-    [Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAudioEndpointVolume
-    {
-        [PreserveSig] int RegisterControlChangeNotify(IntPtr callback);
-        [PreserveSig] int UnregisterControlChangeNotify(IntPtr callback);
-        [PreserveSig] int GetChannelCount(out uint channelCount);
-        [PreserveSig] int SetMasterVolumeLevel(float levelDb, ref Guid eventContext);
-        [PreserveSig] int SetMasterVolumeLevelScalar(float level, ref Guid eventContext);
-        [PreserveSig] int GetMasterVolumeLevel(out float levelDb);
-        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
-        [PreserveSig] int SetChannelVolumeLevel(uint channel, float levelDb, ref Guid eventContext);
-        [PreserveSig] int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid eventContext);
-        [PreserveSig] int GetChannelVolumeLevel(uint channel, out float levelDb);
-        [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
-        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool muted, ref Guid eventContext);
-        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
-        [PreserveSig] int GetVolumeStepInfo(out uint step, out uint stepCount);
-        [PreserveSig] int VolumeStepUp(ref Guid eventContext);
-        [PreserveSig] int VolumeStepDown(ref Guid eventContext);
-        [PreserveSig] int QueryHardwareSupport(out uint hardwareSupportMask);
-        [PreserveSig] int GetVolumeRange(out float minDb, out float maxDb, out float incrementDb);
     }
 
     [ComImport]

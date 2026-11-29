@@ -27,7 +27,6 @@ public partial class MainWindow : Window
     private bool _exitingFromTray;
     private readonly System.Windows.Forms.NotifyIcon _trayIcon;
     private readonly DispatcherTimer _micToggleStatusTimer;
-    private readonly DispatcherTimer _micMuteEnforcementTimer;
 
     public MainWindow()
     {
@@ -56,9 +55,6 @@ public partial class MainWindow : Window
             RefreshMicrophoneDeviceNames();
         };
         _micToggleStatusTimer.Start();
-        _micMuteEnforcementTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _micMuteEnforcementTimer.Tick += (_, _) => EnforceMicrophoneMute();
-        _micMuteEnforcementTimer.Start();
         StartWithWindowsCheckBox.IsChecked = _settings.StartAutomaticallyOnWindowsBoot;
         StartMicrophoneToggleCheckBox.IsChecked = _settings.StartMicrophoneToggleAutomatically;
         MinimizeToTrayCheckBox.IsChecked = _settings.MinimizeToTrayOnExit;
@@ -98,7 +94,6 @@ public partial class MainWindow : Window
         }
 
         _micToggleStatusTimer.Stop();
-        _micMuteEnforcementTimer.Stop();
         StopMicToggleProcesses();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
@@ -179,34 +174,6 @@ public partial class MainWindow : Window
             (null, { } communications) => $"Default: not set\nCommunications: {communications.Name}",
             _ => "No default microphone detected."
         };
-    }
-
-    private void EnforceMicrophoneMute()
-    {
-        foreach (var endpoint in AudioDeviceNames.GetDefaultCaptureEndpointVolumes())
-        {
-            try
-            {
-                if (endpoint.Muted)
-                {
-                    if (!_settings.MicrophoneInputLevelsBeforeMute.ContainsKey(endpoint.Id))
-                    {
-                        _settings.MicrophoneInputLevelsBeforeMute[endpoint.Id] = endpoint.Volume;
-                        try { SettingsStore.Save(_settings); } catch { }
-                    }
-
-                    if (endpoint.Volume > 0.0001f)
-                        AudioDeviceNames.SetCaptureEndpointVolume(endpoint.Id, 0f);
-                }
-                else if (_settings.MicrophoneInputLevelsBeforeMute.TryGetValue(endpoint.Id, out var previousVolume))
-                {
-                    AudioDeviceNames.SetCaptureEndpointVolume(endpoint.Id, previousVolume);
-                    _settings.MicrophoneInputLevelsBeforeMute.Remove(endpoint.Id);
-                    try { SettingsStore.Save(_settings); } catch { }
-                }
-            }
-            catch { }
-        }
     }
 
     private void StartMicToggle_Click(object sender, RoutedEventArgs e)
