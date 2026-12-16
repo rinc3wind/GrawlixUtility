@@ -1,6 +1,6 @@
 using Microsoft.Win32;
+using MicState = GrawlixUtility.AudioDeviceNames.MicState;
 using System.Diagnostics;
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,7 +26,20 @@ public partial class MainWindow : Window
     private bool _initializingStartupSettings = true;
     private bool _exitingFromTray;
     private readonly System.Windows.Forms.NotifyIcon _trayIcon;
-    private readonly DispatcherTimer _micToggleStatusTimer;
+    private readonly TrayIcons _trayIcons = new(Path.Combine(AppContext.BaseDirectory, "favicon.ico"));
+    private readonly SettingsStore _store = new(Path.Combine(SettingsStore.Local, "GrawlixUtility"));
+    private readonly DispatcherTimer _selectionSave = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly AudioDeviceNames.Inputs _inputs;
+    private readonly System.Windows.Forms.ToolStripItem _trayMute, _trayReconnect;
+    private ScrollLockShortcut? _shortcut;
+    private IDisposable? _audioSubscription;
+    private bool _closing;
+    private string? _micError;
+    private string? _verificationWarning;
+    private int _micGeneration;
+    private bool _buttonMute = true;
+    private HashSet<string> _displayedInputs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _micHealth = new() { Interval = TimeSpan.FromSeconds(20) };
 
     public MainWindow()
     {
@@ -34,36 +47,57 @@ public partial class MainWindow : Window
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
             Text = "Grawlix Utility",
-            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "favicon.ico")),
+            Icon = _trayIcons.For(MicState.Unavailable),
             Visible = true,
             ContextMenuStrip = new System.Windows.Forms.ContextMenuStrip()
         };
         _trayIcon.DoubleClick += (_, _) => RestoreFromTray();
         _trayIcon.ContextMenuStrip.Items.Add("Open Grawlix Utility", null, (_, _) => RestoreFromTray());
+        _inputs = new(() => Dispatcher.InvokeAsync(() =>
+        {
+            if (!_closing && _shortcut is not null) DisplayMicrophone();
+        }));
+        _trayMute = _trayIcon.ContextMenuStrip.Items.Add("Toggle microphone", null, (_, _) => ToggleMicrophone(_buttonMute));
+        _trayMute.Enabled = false;
+        _micHealth.Tick += (_, _) => RecheckAudio();
+        _trayReconnect = _trayIcon.ContextMenuStrip.Items.Add("Reconnect microphone controls", null, (_, _) =>
+        {
+            if (_shortcut is null) return;
+            _verificationWarning = null;
+            RecheckAudio(notify: true);
+        });
+        _trayIcon.ContextMenuStrip.Items.Add("Save microphone diagnostics", null, (_, _) => SaveMicDiagnostics());
+        _trayReconnect.Enabled = false;
         _trayIcon.ContextMenuStrip.Items.Add("Exit", null, (_, _) => { _exitingFromTray = true; Close(); });
-        _settings = SettingsStore.Load();
+        _settings = _store.Load(Path.Combine(SettingsStore.Local, "PersistentWindows", "profiles.json"));
+        _selectionSave.Tick += (_, _) => Persist(announce: false);
+        if (_store.Warning is { } warning) SetStatus(warning);
         RestoreMainWindowBounds();
         Closing += MainWindow_Closing;
         ProfileCombo.ItemsSource = _settings.Profiles;
         ProfileCombo.SelectedItem = _settings.Profiles.FirstOrDefault(p => p.Name == _settings.SelectedProfile) ?? _settings.Profiles[0];
         RefreshList();
         RefreshWebApps();
-        _micToggleStatusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _micToggleStatusTimer.Tick += (_, _) =>
-        {
-            RefreshMicToggleStatus();
-            RefreshMicrophoneDeviceNames();
-        };
-        _micToggleStatusTimer.Start();
+        MicrophonePanel.IsVisibleChanged += (_, _) => RefreshMicrophones();
         StartWithWindowsCheckBox.IsChecked = _settings.StartAutomaticallyOnWindowsBoot;
+        FastStartupCheckBox.IsChecked = _settings.ScheduledStartupPath != null;
         StartMicrophoneToggleCheckBox.IsChecked = _settings.StartMicrophoneToggleAutomatically;
         MinimizeToTrayCheckBox.IsChecked = _settings.MinimizeToTrayOnExit;
         _initializingStartupSettings = false;
-        try { SyncWindowsStartupRegistration(_settings.StartAutomaticallyOnWindowsBoot); }
-        catch (Exception ex) { StartupSettingsStatus.Text = $"Could not update startup setting: {ex.Message}"; }
-        RefreshMicToggleStatus();
-        RefreshMicrophoneDeviceNames();
-        if (_settings.StartMicrophoneToggleAutomatically) StartMicToggle();
+        if (_store.SavingBlocked) return;
+        if (_settings.StartMicrophoneToggleAutomatically) EnableShortcut();
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_closing) return;
+            try
+            {
+                if (_settings.ScheduledStartupPath is null)
+                    SyncWindowsStartupRegistration(_settings.StartAutomaticallyOnWindowsBoot);
+                else if (!string.Equals(_settings.ScheduledStartupPath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                    ApplyStartupSettings();
+            }
+            catch (Exception ex) { StartupSettingsStatus.Text = $"Could not update startup setting: {ex.Message}"; }
+        }, DispatcherPriority.Background);
     }
 
     private void RestoreMainWindowBounds()
@@ -89,14 +123,19 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Hide();
-            try { SettingsStore.Save(_settings); } catch { }
+            Persist(announce: false);
             return;
         }
 
-        _micToggleStatusTimer.Stop();
-        StopMicToggleProcesses();
+        _closing = true;
+        _micHealth.Stop();
+        _shortcut?.Dispose();
+        _shortcut = null;
+        _audioSubscription?.Dispose();
+        _inputs.Dispose();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
+        _trayIcons.Dispose();
         var normalBounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         _settings.MainWindowBounds = new WindowRect
         {
@@ -106,8 +145,8 @@ public partial class MainWindow : Window
             Height = (int)Math.Round(normalBounds.Height),
             Maximized = WindowState == WindowState.Maximized
         };
-        try { SettingsStore.Save(_settings); }
-        catch { }
+        try { SaveSettings(); }
+        catch (Exception ex) { Diagnostics.Log(ex); System.Windows.MessageBox.Show(ex.Message, "Could not save settings"); }
     }
 
     private void RestoreFromTray()
@@ -125,38 +164,207 @@ public partial class MainWindow : Window
         if (element is TabItem tabItem) tabItem.IsSelected = true;
     }
 
-    private static Process[] GetMicToggleProcesses() => Process.GetProcessesByName("MicToggle");
-
-    private static void StopMicToggleProcesses(Action<Exception>? onError = null)
+    private void EnableShortcut()
     {
-        foreach (var process in GetMicToggleProcesses())
+        if (_shortcut is not null) return;
+        try
+        {
+            // Older releases may still own Scroll Lock and react to LED changes.
+            var legacy = Process.GetProcessesByName("MicToggle");
+            foreach (var process in legacy) process.Dispose();
+            if (legacy.Length > 0)
+                throw new InvalidOperationException("Exit the old MicToggle tray app before enabling Scroll Lock.");
+            _shortcut = new(Dispatcher, () => ToggleMicrophone());
+            _micHealth.Start();
+            _micError = null;
+        }
+        catch (Exception ex) { _micError = ex.Message; }
+        RefreshMicrophones();
+    }
+
+    private void RefreshMicrophones(bool notify = false)
+    {
+        if (_closing) return;
+        if (_shortcut is null && !MicrophonePanel.IsVisible)
+        {
+            _audioSubscription?.Dispose();
+            _audioSubscription = null;
+            _inputs.Dispose();
+            DisplayMicrophone();
+            return;
+        }
+        _audioSubscription ??= AudioDeviceNames.Subscribe(() => Dispatcher.InvokeAsync(() => RefreshMicrophones()));
+        if (MicrophonePanel.IsVisible) RefreshMicrophoneDeviceNames();
+        if (_shortcut is not null)
         {
             try
             {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                    process.WaitForExit(2000);
-                }
+                _inputs.Reconnect();
+                _micError = null;
             }
-            catch (Exception ex) { onError?.Invoke(ex); }
-            finally { process.Dispose(); }
+            catch (Exception ex) { _micError = ex.Message; }
+        }
+        DisplayMicrophone(notify);
+    }
+
+    private void SaveMicDiagnostics()
+    {
+        if (_closing) return;
+        var displayed = MicStatusText.Text;
+        string details;
+        try
+        {
+            using var fresh = new AudioDeviceNames.Inputs(() => { });
+            fresh.Reconnect();
+            var primary = AudioDeviceNames.GetDefaultCaptureDevice(AudioDeviceNames.AudioDeviceRole.Multimedia);
+            var calls = AudioDeviceNames.GetDefaultCaptureDevice(AudioDeviceNames.AudioDeviceRole.Communications);
+            var inputs = fresh.Devices.ToList();
+            var same = _displayedInputs.SetEquals(inputs.Select(d => d.Id));
+            details = $"same endpoints={same}, notifications={fresh.NotificationsAvailable}, " +
+                MicDiagnostics.Describe(inputs, primary?.Id, calls?.Id);
+        }
+        catch (Exception ex) { details = $"Read failed: {ex.GetType().Name} 0x{ex.HResult:X}"; }
+        bool saved = MicDiagnostics.Write($"Snapshot: displayed={displayed}, {details}");
+        var result = saved ? Path.Combine(SettingsStore.Local, "GrawlixUtility", "microphone.log") :
+            "Could not write microphone.log";
+        _trayIcon.ShowBalloonTip(5000, "Microphone diagnostics", result, System.Windows.Forms.ToolTipIcon.Info);
+    }
+
+    private void RecheckAudio(bool notify = false)
+    {
+        if (_closing || _shortcut is null) return;
+        // The Windows Audio service can restart without delivering a final device event.
+        _audioSubscription?.Dispose();
+        _audioSubscription = null;
+        RefreshMicrophones(notify);
+    }
+
+    private async void ToggleMicrophone(bool? desiredMute = null)
+    {
+        if (_closing || _shortcut is null) return;
+        int generation = ++_micGeneration;
+        _verificationWarning = null;
+        _micError = null;
+        AudioDeviceNames.Request request;
+        try
+        {
+            _inputs.Reconnect();
+            var devices = _inputs.Devices.ToList();
+            request = AudioDeviceNames.Request.Create(devices, desiredMute, _displayedInputs);
+            request.Apply(devices);
+        }
+        catch (Exception ex)
+        {
+            RecheckAudio();
+            WarnMicrophone($"Change not confirmed. {ex.GetBaseException().Message}");
+            return;
+        }
+
+        DisplayMicrophone();
+        // Re-open by role, not by the old COM reference. Never replay a write:
+        // a later mute may be intentional, and a replacement device is not the original target.
+        int[] delays = [150, 500, 1350];
+        for (int check = 0; check < delays.Length; check++)
+        {
+            await Task.Delay(delays[check]);
+            if (_closing || _shortcut is null || generation != _micGeneration) return;
+            try
+            {
+                _inputs.Reconnect();
+                var devices = _inputs.Devices.ToList();
+                var warning = request.Verify(devices);
+                if (warning is not null)
+                {
+                    WarnMicrophone(warning);
+                    return;
+                }
+                _micError = null;
+                DisplayMicrophone();
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Log(ex);
+                if (check == delays.Length - 1)
+                    WarnMicrophone($"Cannot verify microphone state. {ex.GetBaseException().Message}");
+                else DisplayMicrophone();
+            }
         }
     }
 
-    private void RefreshMicToggleStatus()
+    private void WarnMicrophone(string warning)
     {
-        var processes = GetMicToggleProcesses();
-        var running = processes.Length > 0;
-        foreach (var process in processes) process.Dispose();
+        _verificationWarning = warning;
+        DisplayMicrophone();
+        MicDiagnostics.Write(warning);
+        try { _trayIcon.ShowBalloonTip(5000, "Check microphone", warning, System.Windows.Forms.ToolTipIcon.Warning); }
+        catch (Exception ex) { Diagnostics.Log(ex); }
+    }
 
-        MicStatusText.Text = running ? "MicToggle is running" : "MicToggle is stopped";
-        MicStatusDot.Fill = (Brush)FindResource(running ? "Accent" : "TextMuted");
-        StartMicToggleButton.IsEnabled = !running;
-        StopMicToggleButton.IsEnabled = running;
-        MicStatusDetailText.Text = running
-            ? "Press Scroll Lock to toggle the microphone, or double-click the MicToggle tray icon."
-            : "Start MicToggle to enable the global Scroll Lock microphone toggle.";
+    private void DisplayMicrophone(bool notify = false)
+    {
+        var enabled = _shortcut is not null;
+        var state = MicState.Unavailable;
+        bool zeroLevel = false;
+        try
+        {
+            state = AudioDeviceNames.ReadState(_inputs.Devices);
+            zeroLevel = state == MicState.Active && _inputs.Devices.Any(d => d.Level == 0);
+        }
+        catch (Exception ex) { _micError = ex.Message; }
+
+        try { _shortcut?.SetLight(state is MicState.Active or MicState.Mixed); }
+        catch (Exception ex) { _micError = ex.Message; }
+
+        var label = !enabled ? "Shortcut disabled" : state switch
+        {
+            MicState.Muted => "Microphone muted",
+            MicState.Active => "Microphone unmuted",
+            MicState.Mixed => "Some microphones unmuted",
+            _ => "Microphone unavailable"
+        };
+        var warning = _verificationWarning ?? _micError ??
+            (zeroLevel ? "Unmuted with zero input level. Check Sound settings." : null);
+        if (enabled && warning is not null) label = "Check mic - " + label;
+        MicStatusText.Text = label;
+        _trayIcon.Text = "Grawlix Utility - " + label;
+        _trayIcon.Icon = _trayIcons.For(!enabled ? MicState.Unavailable : warning is not null ? MicState.Warning : state);
+        MicStatusDot.Fill = (Brush)FindResource(state is MicState.Active or MicState.Mixed ? "Accent" : "TextMuted");
+        EnableShortcutButton.IsEnabled = !enabled;
+        DisableShortcutButton.IsEnabled = enabled;
+        _trayReconnect.Enabled = enabled;
+        _buttonMute = state != MicState.Muted;
+        _displayedInputs = _inputs.Devices.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _trayMute.Enabled = ToggleMuteButton.IsEnabled = enabled && state != MicState.Unavailable;
+        _trayMute.Text = !_trayMute.Enabled ? label : state == MicState.Muted ? "Unmute microphone" : "Mute microphone";
+        ToggleMuteButton.Content = state == MicState.Muted ? "Unmute" : "Mute";
+        MicStatusDetailText.Text = warning ?? (!enabled ? "Enable the shortcut to control your microphone." :
+            _audioSubscription is null || !_inputs.NotificationsAvailable ? "Notifications unavailable. Checking every 20 seconds." :
+            "Use Scroll Lock or the Grawlix tray menu to toggle mute.");
+
+        if (!notify) return;
+        var result = ReconnectNotice(state, warning, _audioSubscription is not null && _inputs.NotificationsAvailable);
+        try
+        {
+            _trayIcon.ShowBalloonTip(3500, result.Title, result.Message,
+                result.Success ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
+        }
+        catch (Exception ex) { Diagnostics.Log(ex); }
+    }
+
+    internal static (bool Success, string Title, string Message) ReconnectNotice(
+        MicState state, string? warning, bool notificationsAvailable)
+    {
+        if (warning is not null) return (false, "Check microphone controls", warning);
+        if (state is MicState.Unavailable or MicState.Warning)
+            return (false, "Could not reconnect", "No default microphone is available.");
+        if (!notificationsAvailable)
+            return (false, "Microphone controls partially restored", "Live updates are unavailable. Checking every 20 seconds.");
+        return (true, "Microphone controls reconnected", state switch
+        {
+            MicState.Muted => "Microphone is muted.",
+            MicState.Active => "Microphone is unmuted.",
+            _ => "Some microphones are muted and others are unmuted."
+        });
     }
 
     private void RefreshMicrophoneDeviceNames()
@@ -176,55 +384,76 @@ public partial class MainWindow : Window
         };
     }
 
-    private void StartMicToggle_Click(object sender, RoutedEventArgs e)
-    {
-        StartMicToggle();
-    }
+    private void EnableShortcut_Click(object sender, RoutedEventArgs e) => EnableShortcut();
+    private void ToggleMute_Click(object sender, RoutedEventArgs e) => ToggleMicrophone(_buttonMute);
 
-    private void StartMicToggle()
+    private void DisableShortcut_Click(object sender, RoutedEventArgs e)
     {
-        var runningProcesses = GetMicToggleProcesses();
-        var alreadyRunning = runningProcesses.Length > 0;
-        foreach (var process in runningProcesses) process.Dispose();
-        if (alreadyRunning) return;
-        var executablePath = Path.Combine(AppContext.BaseDirectory, "MicToggle.exe");
-        if (!File.Exists(executablePath))
-        {
-            MicStatusDetailText.Text = $"MicToggle.exe was not found at {executablePath}";
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo(executablePath) { UseShellExecute = true });
-            MicStatusDetailText.Text = "Starting MicToggle…";
-            _ = Dispatcher.InvokeAsync(async () =>
-            {
-                await Task.Delay(300);
-                RefreshMicToggleStatus();
-            });
-        }
-        catch (Exception ex)
-        {
-            MicStatusDetailText.Text = $"Could not start MicToggle: {ex.Message}";
-        }
+        ++_micGeneration;
+        _micHealth.Stop();
+        _verificationWarning = null;
+        _shortcut?.Dispose();
+        _shortcut = null;
+        _inputs.Dispose();
+        _micError = null;
+        RefreshMicrophones();
     }
 
     private void StartWithWindows_Changed(object sender, RoutedEventArgs e)
     {
         if (_initializingStartupSettings) return;
-        var enabled = StartWithWindowsCheckBox.IsChecked == true;
-        _settings.StartAutomaticallyOnWindowsBoot = enabled;
         try
         {
-            SyncWindowsStartupRegistration(enabled);
-            SettingsStore.Save(_settings);
-            StartupSettingsStatus.Text = enabled ? "Startup registration enabled." : "Startup registration disabled.";
+            ApplyStartupSettings();
+            StartupSettingsStatus.Text = _settings.StartAutomaticallyOnWindowsBoot ? "Startup registration enabled." : "Startup registration disabled.";
         }
         catch (Exception ex)
         {
             StartupSettingsStatus.Text = $"Could not update startup setting: {ex.Message}";
         }
+        finally
+        {
+            _initializingStartupSettings = true;
+            StartWithWindowsCheckBox.IsChecked = _settings.StartAutomaticallyOnWindowsBoot;
+            FastStartupCheckBox.IsChecked = _settings.ScheduledStartupPath != null;
+            _initializingStartupSettings = false;
+        }
+    }
+
+    private void ApplyStartupSettings()
+    {
+        if (_store.SavingBlocked) throw new InvalidOperationException("Settings are read-only.");
+        var enabled = StartWithWindowsCheckBox.IsChecked == true;
+        var scheduled = enabled && FastStartupCheckBox.IsChecked == true;
+        var previous = _settings.ScheduledStartupPath;
+        if (scheduled)
+        {
+            var path = Environment.ProcessPath ?? throw new InvalidOperationException("Missing executable path.");
+            SignInTask.Register(path);
+            try { SyncWindowsStartupRegistration(false); }
+            catch
+            {
+                if (previous is null) SignInTask.Remove();
+                throw;
+            }
+            _settings.ScheduledStartupPath = path;
+        }
+        else
+        {
+            SyncWindowsStartupRegistration(enabled);
+            if (previous != null)
+            {
+                try { SignInTask.Remove(); }
+                catch
+                {
+                    SyncWindowsStartupRegistration(false);
+                    throw;
+                }
+            }
+            _settings.ScheduledStartupPath = null;
+        }
+        _settings.StartAutomaticallyOnWindowsBoot = enabled;
+        SaveSettings();
     }
 
     private void StartMicrophoneToggle_Changed(object sender, RoutedEventArgs e)
@@ -233,10 +462,10 @@ public partial class MainWindow : Window
         _settings.StartMicrophoneToggleAutomatically = StartMicrophoneToggleCheckBox.IsChecked == true;
         try
         {
-            SettingsStore.Save(_settings);
+            SaveSettings();
             StartupSettingsStatus.Text = _settings.StartMicrophoneToggleAutomatically
-                ? "Microphone Toggle will start whenever Grawlix Utility opens."
-                : "Microphone Toggle will only start when you choose Start MicToggle.";
+                ? "Scroll Lock will be enabled when Grawlix Utility opens."
+                : "Scroll Lock will be disabled on startup.";
         }
         catch (Exception ex)
         {
@@ -250,7 +479,7 @@ public partial class MainWindow : Window
         _settings.MinimizeToTrayOnExit = MinimizeToTrayCheckBox.IsChecked == true;
         try
         {
-            SettingsStore.Save(_settings);
+            SaveSettings();
             StartupSettingsStatus.Text = _settings.MinimizeToTrayOnExit
                 ? "Closing the window will keep Grawlix Utility running in the system tray."
                 : "Closing the window will exit Grawlix Utility.";
@@ -276,12 +505,6 @@ public partial class MainWindow : Window
         runKey.DeleteValue("PersistentWindows", throwOnMissingValue: false);
     }
 
-    private void StopMicToggle_Click(object sender, RoutedEventArgs e)
-    {
-        StopMicToggleProcesses(ex => MicStatusDetailText.Text = $"Could not stop MicToggle: {ex.Message}");
-        RefreshMicToggleStatus();
-    }
-
     private void OpenSoundSettings_Click(object sender, RoutedEventArgs e)
     {
         try { Process.Start(new ProcessStartInfo("mmsys.cpl") { UseShellExecute = true }); }
@@ -294,21 +517,33 @@ public partial class MainWindow : Window
         _activeProfile = profile;
         _settings.SelectedProfile = profile.Name;
         RefreshList();
-        Persist();
+        if (_initializingStartupSettings) return;
+        _selectionSave.Stop();
+        _selectionSave.Start();
+    }
+
+    private void SaveSettings()
+    {
+        _selectionSave.Stop();
+        _store.Save(_settings);
     }
 
     private void RefreshList()
     {
         _activeProfile ??= ProfileCombo.SelectedItem as Profile ?? _settings.Profiles[0];
-        ApplicationsList.ItemsSource = null;
         ApplicationsList.ItemsSource = _activeProfile.Applications;
         EmptyHint.Visibility = _activeProfile.Applications.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void Persist()
+    private bool Persist(bool announce = true)
     {
-        try { SettingsStore.Save(_settings); SetStatus("Profile saved"); }
-        catch (Exception ex) { SetStatus($"Could not save settings: {ex.Message}"); }
+        try
+        {
+            SaveSettings();
+            if (announce) SetStatus("Profile saved");
+            return true;
+        }
+        catch (Exception ex) { SetStatus($"Could not save settings: {ex.Message}"); return false; }
     }
 
     private void SetStatus(string message) => StatusText.Text = message;
@@ -322,8 +557,6 @@ public partial class MainWindow : Window
         var profile = new Profile { Name = name };
         _settings.Profiles.Add(profile);
         _loadingProfiles = true;
-        ProfileCombo.ItemsSource = null;
-        ProfileCombo.ItemsSource = _settings.Profiles;
         ProfileCombo.SelectedItem = profile;
         _loadingProfiles = false;
         _activeProfile = profile;
@@ -346,11 +579,6 @@ public partial class MainWindow : Window
 
         _activeProfile.Name = name;
         _settings.SelectedProfile = name;
-        _loadingProfiles = true;
-        ProfileCombo.ItemsSource = null;
-        ProfileCombo.ItemsSource = _settings.Profiles;
-        ProfileCombo.SelectedItem = _activeProfile;
-        _loadingProfiles = false;
         Persist();
     }
 
@@ -368,19 +596,16 @@ public partial class MainWindow : Window
 
         var deletedName = _activeProfile.Name;
         var replacement = _settings.Profiles.First(p => !ReferenceEquals(p, _activeProfile));
+        _loadingProfiles = true;
         _settings.Profiles.Remove(_activeProfile);
         _activeProfile = replacement;
         _settings.SelectedProfile = replacement.Name;
 
-        _loadingProfiles = true;
-        ProfileCombo.ItemsSource = null;
-        ProfileCombo.ItemsSource = _settings.Profiles;
         ProfileCombo.SelectedItem = replacement;
         _loadingProfiles = false;
 
         RefreshList();
-        Persist();
-        SetStatus($"Deleted profile “{deletedName}”");
+        if (Persist()) SetStatus($"Deleted profile “{deletedName}”");
     }
 
     private void AddExecutable_Click(object sender, RoutedEventArgs e)
@@ -421,7 +646,7 @@ public partial class MainWindow : Window
         if (sender is not Button { Tag: ExecutableEntry entry }) return;
         try
         {
-            Process.Start(new ProcessStartInfo(entry.Path) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(entry.Path) { UseShellExecute = true })?.Dispose();
             SetStatus($"Started {entry.Name}");
         }
         catch (Exception ex)
@@ -434,42 +659,41 @@ public partial class MainWindow : Window
     {
         if (_activeProfile is null) return;
         var captured = WindowManager.Capture(_activeProfile.Applications.Select(a => a.Path));
-        foreach (var app in _activeProfile.Applications) app.Windows = captured.GetValueOrDefault(Path.GetFullPath(app.Path), []);
-        Persist();
-        var total = _activeProfile.Applications.Sum(a => a.Windows.Count);
-        var perApp = string.Join(", ", _activeProfile.Applications.Select(a => a.Windows.Count > 0
-            ? $"{a.Name}: {a.Windows.Count} [{string.Join("; ", a.Windows.Select(w => $"{w.X},{w.Y} {w.Width}x{w.Height}"))}]"
-            : $"{a.Name}: 0 (target: {WindowManager.DescribeExpectedWindowPaths(a.Path)})"));
-        SetStatus($"Saved {total} window{(total == 1 ? "" : "s")} in “{_activeProfile.Name}” ({perApp})");
+        var updated = 0;
+        foreach (var app in _activeProfile.Applications)
+        {
+            if (!captured.TryGetValue(Path.GetFullPath(app.Path), out var windows) || windows.Count == 0) continue;
+            app.Windows = windows;
+            updated++;
+        }
+        if (Persist()) SetStatus($"Updated {updated} applications. Kept previous positions for {_activeProfile.Applications.Count - updated} unmatched applications.");
     }
 
     private async void RestoreLayout_Click(object sender, RoutedEventArgs e)
     {
-        if (_activeProfile is null) return;
-        SaveLayoutButtonEnabled(false);
+        if (_activeProfile is null || !RestoreLayoutButton.IsEnabled) return;
+        var profile = _activeProfile.Snapshot();
+        if (profile.Applications.Count == 0)
+        {
+            SetStatus("Add an application before restoring a layout.");
+            return;
+        }
+        SaveLayoutButton.IsEnabled = RestoreLayoutButton.IsEnabled = false;
         try
         {
             if (CloseAllCheckBox.IsChecked == true)
+            {
+                if (profile.Applications.Any(a => !File.Exists(a.Path)))
+                {
+                    SetStatus("Close all cancelled. One or more application files are missing.");
+                    return;
+                }
                 await WindowManager.CloseAllOtherWindowsAsync((uint)Environment.ProcessId, SetStatus);
-            await WindowManager.RestoreAsync(_activeProfile, SetStatus);
+            }
+            await WindowManager.RestoreAsync(profile, SetStatus);
         }
-        finally { SaveLayoutButtonEnabled(true); }
-    }
-
-    private void SaveLayoutButtonEnabled(bool enabled)
-    {
-        foreach (var button in FindVisualChildren<Button>(this))
-            if (button.Content?.ToString() is "Save current layout" or "Restore layout") button.IsEnabled = enabled;
-    }
-
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T typed) yield return typed;
-            foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
-        }
+        catch (Exception ex) { SetStatus($"Restore failed: {ex.Message}"); }
+        finally { SaveLayoutButton.IsEnabled = RestoreLayoutButton.IsEnabled = true; }
     }
 
     private void Window_DragOver(object sender, DragEventArgs e) => e.Effects = IsExeDrop(e) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -490,7 +714,6 @@ public partial class MainWindow : Window
         ChromePathText.Text = hasChrome ? _settings.ChromePath : "No Chrome executable selected";
         ChromePathText.Foreground = (Brush)FindResource(hasChrome ? "TextMain" : "TextMuted");
 
-        WebAppsList.ItemsSource = null;
         WebAppsList.ItemsSource = _settings.WebApps;
         WebEmptyHint.Visibility = _settings.WebApps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -499,7 +722,7 @@ public partial class MainWindow : Window
 
     private void PersistWeb(string statusMessage = "Saved")
     {
-        try { SettingsStore.Save(_settings); SetWebStatus(statusMessage); }
+        try { SaveSettings(); SetWebStatus(statusMessage); }
         catch (Exception ex) { SetWebStatus($"Could not save settings: {ex.Message}"); }
     }
 
@@ -558,7 +781,7 @@ public partial class MainWindow : Window
                 if (!string.IsNullOrWhiteSpace(raw)) invalid = true;
                 continue;
             }
-            if (_settings.WebApps.Any(w => w.Url.Equals(url, StringComparison.OrdinalIgnoreCase))) continue;
+            if (_settings.WebApps.Any(w => w.Url.Equals(url, StringComparison.Ordinal))) continue;
             _settings.WebApps.Add(new WebAppEntry { Url = url });
             added++;
         }
@@ -635,7 +858,7 @@ public partial class MainWindow : Window
                         }
                     }
                 }
-                catch { }
+                catch (Exception ex) { Diagnostics.Log(ex); }
                 if (!string.IsNullOrWhiteSpace(url)) yield return url;
             }
             yield break;
@@ -652,7 +875,7 @@ public partial class MainWindow : Window
             yield return line;
     }
 
-    private static bool TryNormalizeWebUrl(string raw, out string normalized)
+    internal static bool TryNormalizeWebUrl(string raw, out string normalized)
     {
         normalized = "";
         var trimmed = raw.Trim();

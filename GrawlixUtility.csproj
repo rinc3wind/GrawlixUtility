@@ -11,7 +11,8 @@
     <ApplicationIcon>favicon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <None Update="MicToggle.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="Tests/**/*.cs" />
+    <InternalsVisibleTo Include="GrawlixUtility.Tests" />
     <None Update="favicon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="favicon.ico" />
   </ItemGroup>

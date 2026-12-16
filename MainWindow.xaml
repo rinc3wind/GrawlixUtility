@@ -104,12 +104,12 @@
       </Border>
     </Grid>
     <Grid Grid.Row="4" Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></StackPanel>
-      <Button Grid.Column="1" Content="Save current layout" Click="SaveLayout_Click" />
+      <DockPanel VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="StatusText" Text="Ready" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
+      <Button Grid.Column="1" x:Name="SaveLayoutButton" Content="Save current layout" Click="SaveLayout_Click" />
     </Grid>
     <Grid Grid.Row="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <CheckBox x:Name="CloseAllCheckBox" Content="Close all" VerticalAlignment="Center" />
-      <Button Grid.Column="2" Content="Restore layout" Background="#3977D5" BorderBrush="#3977D5" FontSize="14" Padding="16,12" Click="RestoreLayout_Click" />
+      <Button Grid.Column="2" x:Name="RestoreLayoutButton" Content="Restore layout" Background="#3977D5" BorderBrush="#3977D5" FontSize="14" Padding="16,12" Click="RestoreLayout_Click" />
     </Grid>
       </Grid>
     </TabItem>
@@ -145,34 +145,35 @@
             </Grid>
           </Border>
         </Grid>
-        <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="WebStatusText" Text="Ready" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+        <DockPanel Grid.Row="4" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="WebStatusText" Text="Ready" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
       </Grid>
     </TabItem>
     <TabItem><TabItem.Header><Button Content="Microphone" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click" /></TabItem.Header>
-      <Grid>
+      <Grid x:Name="MicrophonePanel">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="20"/><RowDefinition Height="*"/><RowDefinition Height="20"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18">
           <StackPanel>
             <TextBlock Text="MICROPHONE TOGGLE" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" />
             <TextBlock Text="Mute your microphone with Scroll Lock" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,0" />
-            <TextBlock Text="MicToggle controls the Windows default and communications microphones together. The Scroll Lock LED indicates when the microphone is active." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
+            <TextBlock Text="Grawlix controls the default and communications microphones together. The Scroll Lock LED lights up when either is unmuted." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
           </StackPanel>
         </Border>
         <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18">
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
             <Ellipse x:Name="MicStatusDot" Width="12" Height="12" Fill="{StaticResource TextMuted}" HorizontalAlignment="Center" />
-            <TextBlock x:Name="MicStatusText" Text="Checking MicToggle status…" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
-            <TextBlock Text="When running, MicToggle stays in the system tray and keeps the global key hook active." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,6,0,18" />
+            <TextBlock x:Name="MicStatusText" Text="Checking microphone status…" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+            <TextBlock Text="The shortcut works while Grawlix is in the system tray. Disabling it leaves the microphone unchanged." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,6,0,18" />
             <TextBlock Text="Scroll Lock affects these default input devices:" Foreground="{StaticResource TextMuted}" FontSize="12" HorizontalAlignment="Center" Margin="0,0,0,5" />
             <TextBlock x:Name="MicDeviceNamesText" Text="Checking microphone devices…" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="500" Margin="0,0,0,18" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-              <Button x:Name="StartMicToggleButton" Content="Start MicToggle" Click="StartMicToggle_Click" Margin="0,0,8,0" />
-              <Button x:Name="StopMicToggleButton" Content="Exit MicToggle" Click="StopMicToggle_Click" Margin="0,0,8,0" />
+              <Button x:Name="EnableShortcutButton" Content="Enable shortcut" Click="EnableShortcut_Click" Margin="0,0,8,0" />
+              <Button x:Name="DisableShortcutButton" Content="Disable shortcut" Click="DisableShortcut_Click" Margin="0,0,8,0" />
+              <Button x:Name="ToggleMuteButton" Content="Mute" Click="ToggleMute_Click" Margin="0,0,8,0" />
               <Button Content="Sound settings" Click="OpenSoundSettings_Click" />
             </StackPanel>
           </StackPanel>
         </Border>
-        <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="MicStatusDetailText" Text="MicToggle is included with this app." Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+        <DockPanel Grid.Row="4" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="MicStatusDetailText" TextWrapping="Wrap" Text="Microphone shortcut disabled." Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
       </Grid>
     </TabItem>
     <TabItem ToolTip="Settings" AutomationProperties.Name="Settings">
@@ -186,9 +187,11 @@
         <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18" VerticalAlignment="Top">
           <StackPanel>
             <CheckBox x:Name="StartWithWindowsCheckBox" Content="Start automatically on Windows boot" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
-            <TextBlock Text="Grawlix Utility will open when you sign in to Windows." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,12" />
-            <CheckBox x:Name="StartMicrophoneToggleCheckBox" Content="Start Microphone Toggle automatically" Checked="StartMicrophoneToggle_Changed" Unchecked="StartMicrophoneToggle_Changed" />
-            <TextBlock Text="When enabled, MicToggle starts whenever Grawlix Utility opens." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
+            <CheckBox x:Name="FastStartupCheckBox" Content="Start sooner at sign-in using Task Scheduler" Margin="24,6,0,12"
+                      IsEnabled="{Binding IsChecked, ElementName=StartWithWindowsCheckBox}"
+                      Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
+            <CheckBox x:Name="StartMicrophoneToggleCheckBox" Content="Enable Scroll Lock microphone shortcut on startup" Checked="StartMicrophoneToggle_Changed" Unchecked="StartMicrophoneToggle_Changed" />
+            <TextBlock Text="This setting takes effect the next time Grawlix Utility opens." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
             <CheckBox x:Name="MinimizeToTrayCheckBox" Content="Minimize to tray on exit" Margin="0,12,0,0" Checked="MinimizeToTray_Changed" Unchecked="MinimizeToTray_Changed" />
             <TextBlock Text="Closing the window keeps Grawlix Utility running in the system tray." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
             <TextBlock x:Name="StartupSettingsStatus" Text="" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="24,10,0,0" />

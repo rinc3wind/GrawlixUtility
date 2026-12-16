@@ -14,7 +14,7 @@ Grawlix Utility is a Windows desktop app for saving and restoring window layouts
 dotnet run --project GrawlixUtility.csproj
 ```
 
-The project bundles `MicToggle.exe`; the build copies it beside the app. Use the **Microphone** tab to start or exit the tray utility.
+Microphone control runs inside Grawlix Utility. When upgrading, exit the previous Grawlix instance and any standalone MicToggle tray app before enabling the shortcut.
 
 ## Features
 
@@ -33,15 +33,27 @@ The project bundles `MicToggle.exe`; the build copies it beside the app. Use the
 
 ### Microphone
 
-- Toggle microphone mute with Scroll Lock or from the MicToggle tray icon.
+- Toggle microphone mute with Scroll Lock, the Microphone tab or the Grawlix tray menu.
 - Controls Windows default and communications capture devices together.
-- Uses the Scroll Lock keyboard LED to indicate an active microphone.
+- Lights the Scroll Lock LED when at least one default microphone is unmuted. This indicates mute state, not whether an app is recording.
+- The tray badge is green when unmuted, red with a white bar when muted, and amber when the two defaults disagree. An amber exclamation mark flags a problem. No badge means the shortcut is disabled or no microphone is available.
 - Re-detects devices after headset or microphone changes.
+
+### If the microphone is silent
+
+The LED and tray report Windows default endpoint mute state. A green badge cannot prove that a call app receives sound. Grawlix never opens a recording stream.
+
+After a toggle, Grawlix checks the default device identities and mute flags again at approximately 150 ms, 650 ms and 2 seconds. It warns if a change fails, a device is replaced, or an unmuted input has zero level. A new press cancels previous checks. Verification never repeats an unmute. A 20-second refresh while enabled reconnects endpoint notifications after missed events or audio service restarts.
+
+1. While the issue is happening, select **Save microphone diagnostics** from the tray menu before toggling again. This logs the displayed status and freshly queried mute flags, input levels and default role mapping without changing settings. Check the Microphone tab for a warning and the names of both Windows defaults. Use **Reconnect microphone controls** in the tray menu to refresh connections and clear the last warning without toggling mute.
+2. Open **Sound settings** and check the Recording tab meter while speaking. If the meter moves, check the calling app's selected device, in-app mute, permissions and any virtual audio routing. If it stays flat, check the input level, hardware controls, USB connection and audio driver.
+3. For an intermittent failure, note the time and check `%LOCALAPPDATA%\GrawlixUtility\microphone.log`. Failed verification warnings are timestamped and rotated at 64 KiB with one previous copy. No audio is stored.
 
 ### Settings
 
 - Start Grawlix Utility when you sign in to Windows.
-- Start MicToggle automatically whenever Grawlix Utility opens.
+- For an earlier launch, enable **Start sooner at sign-in using Task Scheduler** under automatic startup. This replaces the regular startup entry with a task for your Windows account with no configured delay. Clear the option to restore regular startup. Turn off automatic startup before deleting the app to remove its registration.
+- Enable the microphone shortcut automatically when Grawlix Utility opens.
 
 ## Data and settings
 
@@ -50,6 +62,22 @@ Profiles, webpage links, Chrome location, startup options, and window bounds are
 `%LOCALAPPDATA%\GrawlixUtility\profiles.json`
 
 On first launch, settings from `%LOCALAPPDATA%\PersistentWindows\profiles.json` are migrated to the Grawlix Utility folder. Favicon and page title caches are also stored under `%LOCALAPPDATA%\GrawlixUtility`.
+
+## Recovery and restore behavior
+
+Settings are written atomically. After a replacement, the previous version is kept in `profiles.json.bak`. If the primary file cannot be read, Grawlix tries the backup and preserves the damaged file on the next save. If neither copy is usable, saving is disabled for that session. Restore a valid file and restart the app.
+
+Saving a layout keeps the previous positions of applications with no matching windows. Restore uses a snapshot of the selected profile. Close all requires a nonempty profile with accessible application files. It still requests closure of other visible windows, so save your work first.
+
+Restores launch up to four entries concurrently and share a 12-second window detection timeout after launch. When several shortcuts share an executable, matching uses window titles and the number of saved windows. Indistinguishable windows can be assigned in desktop enumeration order.
+
+Enabling the shortcut preserves current microphone mute states. If the defaults disagree, the first press mutes both. Disabling the shortcut or exiting restores the original Scroll Lock state and leaves microphone mute unchanged. The shortcut remains available while Grawlix is hidden in the tray.
+
+Web metadata is refreshed on access after seven days. Title extraction reads up to 128 KiB and icons are limited to 512 KiB. Diagnostics use .NET Trace.
+
+## Regression checks
+
+Run `dotnet run --project Tests/GrawlixUtility.Tests.csproj` on Windows. Append `-- --audio` to check Core Audio notification registration and read the default input mute states without changing them. The checks use temporary profiles and do not close or reposition desktop windows.
 
 ## Build
 

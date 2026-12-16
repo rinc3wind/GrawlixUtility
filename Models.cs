@@ -1,19 +1,14 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Net.Http;
-using System.Windows.Threading;
-using Application = System.Windows.Application;
 
 namespace GrawlixUtility;
 
-public sealed class WindowRect
+public sealed record WindowRect
 {
     public int X { get; set; }
     public int Y { get; set; }
@@ -58,16 +53,13 @@ public sealed class ExecutableEntry
             source.Freeze();
             return source;
         }
-        catch { return null; }
+        catch (Exception ex) { Diagnostics.Log(ex); return null; }
         finally { if (iconHandle != IntPtr.Zero) DestroyIcon(iconHandle); }
     }
 }
 
 public sealed class WebAppEntry : System.ComponentModel.INotifyPropertyChanged
 {
-    private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
-    private static readonly string IconCacheDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GrawlixUtility", "favicon-cache");
-    private static readonly string TitleCacheDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GrawlixUtility", "title-cache");
     private ImageSource? _icon;
     private bool _iconLoaded;
     private string? _pageTitle;
@@ -82,8 +74,7 @@ public sealed class WebAppEntry : System.ComponentModel.INotifyPropertyChanged
         {
             if (_iconLoaded) return _icon;
             _iconLoaded = true;
-            _icon = LoadCachedIcon();
-            if (_icon is null) _ = LoadIconAsync();
+            _ = LoadAsync(true);
             return _icon;
         }
     }
@@ -96,78 +87,21 @@ public sealed class WebAppEntry : System.ComponentModel.INotifyPropertyChanged
             if (!_titleLoaded)
             {
                 _titleLoaded = true;
-                _pageTitle = LoadCachedTitle();
-                if (_pageTitle is null) _ = LoadPageTitleAsync();
+                _ = LoadAsync(false);
             }
             return string.IsNullOrWhiteSpace(_pageTitle) ? GetFallbackTitle() : _pageTitle;
         }
     }
 
-    private ImageSource? LoadCachedIcon()
+    private async Task LoadAsync(bool icon)
     {
         try
         {
-            var path = GetIconCachePath();
-            if (!File.Exists(path)) return null;
-            using var stream = File.OpenRead(path);
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = stream;
-            image.DecodePixelWidth = 32;
-            image.EndInit();
-            image.Freeze();
-            return image;
+            if (icon) _icon = await WebMetadata.IconAsync(new Uri(Url));
+            else _pageTitle = await WebMetadata.TitleAsync(new Uri(Url));
+            PropertyChanged?.Invoke(this, new(icon ? nameof(Icon) : nameof(DisplayTitle)));
         }
-        catch { return null; }
-    }
-
-    private async Task LoadIconAsync()
-    {
-        if (!Uri.TryCreate(Url, UriKind.Absolute, out var pageUri)) return;
-        try
-        {
-            var candidates = new[]
-            {
-                new Uri(pageUri, "/favicon.ico"),
-                new Uri(pageUri, "/favicon.png")
-            };
-            foreach (var iconUri in candidates)
-            {
-                try
-                {
-                    using var response = await HttpClient.GetAsync(iconUri, HttpCompletionOption.ResponseHeadersRead);
-                    if (!response.IsSuccessStatusCode) continue;
-                    var bytes = await response.Content.ReadAsByteArrayAsync();
-                    using var stream = new MemoryStream(bytes);
-                    var image = new BitmapImage();
-                    image.BeginInit();
-                    image.CacheOption = BitmapCacheOption.OnLoad;
-                    image.StreamSource = stream;
-                    image.DecodePixelWidth = 32;
-                    image.EndInit();
-                    image.Freeze();
-                    Directory.CreateDirectory(IconCacheDirectory);
-                    await File.WriteAllBytesAsync(GetIconCachePath(), bytes);
-                    _icon = image;
-                    var dispatcher = Application.Current?.Dispatcher;
-                    if (dispatcher is not null && !dispatcher.CheckAccess())
-                        await dispatcher.InvokeAsync(() => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Icon))));
-                    else
-                        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Icon)));
-                    return;
-                }
-                catch { }
-            }
-        }
-        catch { }
-    }
-
-    private string GetIconCachePath()
-    {
-        var hostKey = Uri.TryCreate(Url, UriKind.Absolute, out var uri) ? uri.Host : Url;
-        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(hostKey.ToLowerInvariant())));
-        return System.IO.Path.Combine(IconCacheDirectory, hash + ".img");
+        catch (Exception ex) { Diagnostics.Log(ex); }
     }
 
     private string GetFallbackTitle()
@@ -177,105 +111,42 @@ public sealed class WebAppEntry : System.ComponentModel.INotifyPropertyChanged
         return string.IsNullOrEmpty(path) ? uri.Host : $"{uri.Host}/{path}";
     }
 
-    private string GetTitleCachePath()
-    {
-        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Url)));
-        return System.IO.Path.Combine(TitleCacheDirectory, hash + ".txt");
-    }
-
-    private string? LoadCachedTitle()
-    {
-        try
-        {
-            var path = GetTitleCachePath();
-            return File.Exists(path) ? File.ReadAllText(path) : null;
-        }
-        catch { return null; }
-    }
-
-    private async Task LoadPageTitleAsync()
-    {
-        if (!Uri.TryCreate(Url, UriKind.Absolute, out var uri)) return;
-        try
-        {
-            using var response = await HttpClient.GetAsync(uri);
-            response.EnsureSuccessStatusCode();
-            var html = await response.Content.ReadAsStringAsync();
-            var match = System.Text.RegularExpressions.Regex.Match(html, "<title\\b[^>]*>(.*?)</title\\s*>", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
-            if (!match.Success) return;
-            var title = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(match.Groups[1].Value, "<[^>]+>", " "));
-            title = System.Text.RegularExpressions.Regex.Replace(title, "\\s+", " ").Trim();
-            if (string.IsNullOrWhiteSpace(title)) return;
-            _pageTitle = title;
-            Directory.CreateDirectory(TitleCacheDirectory);
-            await File.WriteAllTextAsync(GetTitleCachePath(), title);
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher is not null && !dispatcher.CheckAccess())
-                await dispatcher.InvokeAsync(() => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DisplayTitle))));
-            else
-                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DisplayTitle)));
-        }
-        catch { }
-    }
-
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 }
 
-public sealed class Profile
+public sealed class Profile : System.ComponentModel.INotifyPropertyChanged
 {
-    public string Name { get; set; } = "Default";
-    public List<ExecutableEntry> Applications { get; set; } = [];
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    public string Name
+    {
+        get;
+        set
+        {
+            field = value;
+            PropertyChanged?.Invoke(this, new(nameof(Name)));
+        }
+    } = "Default";
+
+    public Profile Snapshot() => new()
+    {
+        Name = Name,
+        Applications = new(Applications.Select(a => new ExecutableEntry
+        {
+            Path = a.Path, Windows = a.Windows.Select(w => w with { }).ToList()
+        }))
+    };
+    public ObservableCollection<ExecutableEntry> Applications { get; set; } = [];
 }
 
 public sealed class AppSettings
 {
     public string SelectedProfile { get; set; } = "Default";
     public WindowRect? MainWindowBounds { get; set; }
-    public List<Profile> Profiles { get; set; } = [new Profile()];
+    public ObservableCollection<Profile> Profiles { get; set; } = [new Profile()];
     public string ChromePath { get; set; } = "";
-    public List<WebAppEntry> WebApps { get; set; } = [];
+    public ObservableCollection<WebAppEntry> WebApps { get; set; } = [];
     public bool StartAutomaticallyOnWindowsBoot { get; set; }
+    public string? ScheduledStartupPath { get; set; }
     public bool StartMicrophoneToggleAutomatically { get; set; } = true;
     public bool MinimizeToTrayOnExit { get; set; }
-}
-
-public static class SettingsStore
-{
-    private static readonly string SettingsDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GrawlixUtility");
-    private static readonly string FilePath = System.IO.Path.Combine(SettingsDirectory, "profiles.json");
-    private static readonly string LegacyFilePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersistentWindows", "profiles.json");
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        RespectNullableAnnotations = true
-    };
-
-    public static AppSettings Load()
-    {
-        try
-        {
-            var settingsPath = File.Exists(FilePath) ? FilePath : LegacyFilePath;
-            if (File.Exists(settingsPath))
-            {
-                var data = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settingsPath), JsonOptions);
-                if (data?.Profiles is { Count: > 0 })
-                {
-                    if (settingsPath == LegacyFilePath)
-                    {
-                        try { Save(data); }
-                        catch { }
-                    }
-                    return data;
-                }
-            }
-        }
-        catch { }
-        return new AppSettings();
-    }
-
-    public static void Save(AppSettings settings)
-    {
-        Directory.CreateDirectory(SettingsDirectory);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, JsonOptions));
-    }
 }
