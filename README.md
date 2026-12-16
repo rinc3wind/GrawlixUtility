@@ -85,6 +85,14 @@ Profiles, webpage links, Chrome location, startup options, and window bounds are
 
 On first launch, settings from `%LOCALAPPDATA%\PersistentWindows\profiles.json` are migrated to the Grawlix Utility folder. Favicon and page title caches are also stored under `%LOCALAPPDATA%\GrawlixUtility`.
 
+## Backup and restore
+
+Open **Settings → Backup and restore → Export backup** to save one JSON file with current preferences, profiles and window positions, Web2App links, Text Expander folders, shortcuts and Quick Insert settings. Save any edits in the shortcut editor first. The backup contains plain text, including replacement text and URLs. Keep it private.
+
+Choose **Import backup** to review the counts and confirm a full replacement. Grawlix validates the file, saves a copy of the previous configuration under `%LOCALAPPDATA%\GrawlixUtility\before-import-*.json` and restarts. To undo an import, import that previous copy. If the current settings are unreadable, Grawlix preserves the damaged files instead.
+
+Only import trusted files. Backups contain application paths and startup preferences. The scheduled startup task uses the local Grawlix executable. Application files, browser installations, Windows audio defaults, caches and logs are not bundled. On another computer, check the saved application paths before restoring a layout. The backup size limit is 32 MiB.
+
 ## Recovery and restore behavior
 
 Settings are written atomically. After a replacement, the previous version is kept in `profiles.json.bak`. If the primary file cannot be read, Grawlix tries the backup and preserves the damaged file on the next save. If neither copy is usable, saving is disabled for that session. Restore a valid file and restart the app.

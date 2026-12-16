@@ -95,6 +95,7 @@ public partial class MainWindow : Window
         LanguageCombo.IsEnabled = !_store.SavingBlocked;
         AutoHeadphones.IsChecked = _settings.AutoHeadphones;
         AutoHeadphones.IsEnabled = !_store.SavingBlocked;
+        ExportBackupButton.IsEnabled = !_store.SavingBlocked;
         InitializeExpander();
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
@@ -212,6 +213,14 @@ public partial class MainWindow : Window
         _trayIcon.ContextMenuStrip?.Dispose();
         _trayIcon.Dispose();
         _trayIcons.Dispose();
+        if (_importInstalled) return;
+        CaptureMainWindowBounds();
+        try { SaveSettings(); }
+        catch (Exception ex) { Diagnostics.Log(ex); System.Windows.MessageBox.Show(ex.Message, Ui.Text("Could not save settings", "Nepodarilo sa uložiť nastavenia")); }
+    }
+
+    private void CaptureMainWindowBounds()
+    {
         var normalBounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         _settings.MainWindowBounds = new WindowRect
         {
@@ -221,8 +230,6 @@ public partial class MainWindow : Window
             Height = (int)Math.Round(normalBounds.Height),
             Maximized = WindowState == WindowState.Maximized
         };
-        try { SaveSettings(); }
-        catch (Exception ex) { Diagnostics.Log(ex); System.Windows.MessageBox.Show(ex.Message, Ui.Text("Could not save settings", "Nepodarilo sa uložiť nastavenia")); }
     }
 
     internal void RestoreFromTray()
@@ -622,7 +629,13 @@ public partial class MainWindow : Window
         if (_store.SavingBlocked) throw new InvalidOperationException(Ui.Text("Settings are read-only.", "Nastavenia sú len na čítanie."));
         var enabled = StartWithWindowsCheckBox.IsChecked == true;
         var scheduled = enabled && FastStartupCheckBox.IsChecked == true;
-        var previous = _settings.ScheduledStartupPath;
+        _settings.ScheduledStartupPath = ConfigureStartup(enabled, scheduled, _settings.ScheduledStartupPath);
+        _settings.StartAutomaticallyOnWindowsBoot = enabled;
+        SaveSettings();
+    }
+
+    private static string? ConfigureStartup(bool enabled, bool scheduled, string? previous)
+    {
         if (scheduled)
         {
             var path = Environment.ProcessPath ?? throw new InvalidOperationException(Ui.Text("Missing executable path.", "Chýba cesta k spustiteľnému súboru."));
@@ -633,7 +646,7 @@ public partial class MainWindow : Window
                 if (previous is null) SignInTask.Remove();
                 throw;
             }
-            _settings.ScheduledStartupPath = path;
+            return path;
         }
         else
         {
@@ -647,10 +660,8 @@ public partial class MainWindow : Window
                     throw;
                 }
             }
-            _settings.ScheduledStartupPath = null;
+            return null;
         }
-        _settings.StartAutomaticallyOnWindowsBoot = enabled;
-        SaveSettings();
     }
 
     private void StartMicrophoneToggle_Changed(object sender, RoutedEventArgs e)

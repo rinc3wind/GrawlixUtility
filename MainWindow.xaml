@@ -299,7 +299,9 @@
           <TextBlock Text="{DynamicResource UiSettings}" FontSize="20" FontWeight="SemiBold" />
           <TextBlock Text="{DynamicResource UiStartupHint}" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0" />
         </StackPanel>
-        <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18" VerticalAlignment="Top">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18" VerticalAlignment="Top">
           <StackPanel>
             <CheckBox x:Name="StartWithWindowsCheckBox" Content="{DynamicResource UiStartup}" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
             <CheckBox x:Name="FastStartupCheckBox" Content="{DynamicResource UiFast}" Margin="24,6,0,12"
@@ -312,6 +314,19 @@
             <TextBlock x:Name="StartupSettingsStatus" Text="" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="24,10,0,0" />
           </StackPanel>
         </Border>
+        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18" Margin="0,14,0,0">
+          <StackPanel>
+            <TextBlock Text="{DynamicResource UiBackup}" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="{DynamicResource UiBackupHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,12"/>
+            <WrapPanel>
+              <Button x:Name="ExportBackupButton" Content="{DynamicResource UiExport}" Click="ExportBackup" Margin="0,0,10,0"/>
+              <Button Content="{DynamicResource UiImport}" Click="ImportBackup"/>
+            </WrapPanel>
+            <TextBlock x:Name="BackupStatus" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+        </StackPanel>
+        </ScrollViewer>
       </Grid>
     </TabItem>
   </TabControl>

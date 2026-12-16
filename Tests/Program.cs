@@ -195,6 +195,48 @@ try
     Check(store.Load().UseSlovak, "Slovak preference survives reload");
     Check(!store.Load().AutoHeadphones, "Manual output preference survives reload");
     Check(store.Load().ScheduledStartupPath == data.ScheduledStartupPath, "Scheduled startup path survives reload");
+    var portable = Path.Combine(dir.FullName, "export.json");
+    var destination = dir.CreateSubdirectory("destination");
+    var importer = new SettingsStore(destination.FullName);
+    var original = importer.Load();
+    original.Profiles[0].Name = "Original";
+    importer.Save(original);
+    data.SelectedProfile = "Work";
+    data.WebApps.Add(new() { Url = "https://example.org/Case" });
+    store.Export(portable, data);
+    var imported = importer.ReadImport(portable);
+    Check(imported.ScheduledStartupPath == Environment.ProcessPath && imported.StartAutomaticallyOnWindowsBoot,
+        "Imported startup task uses local executable");
+    Check(importer.Load().Profiles.Single().Name == "Original", "Backup preview leaves live settings intact");
+    var safetyCopy = importer.InstallImport(original, imported);
+    Check(safetyCopy != null && importer.ReadImport(safetyCopy).Profiles.Single().Name == "Original",
+        "Import preserves a separately restorable safety copy");
+    var installed = new SettingsStore(destination.FullName).Load();
+    Check(installed.SelectedProfile == "Work" && installed.Profiles.Single().Applications.Single().Windows.Single().X == 45 &&
+        installed.UseSlovak && !installed.AutoHeadphones && installed.WebApps.Single().Url == "https://example.org/Case",
+        "Backup round trip restores preferences, links and layout coordinates");
+    Check(installed.Expander.Snippets.SequenceEqual(data.Expander.Snippets) &&
+        installed.Expander.Folders.SequenceEqual(data.Expander.Folders) && installed.Expander.QuickInsertEnabled,
+        "Backup round trip restores shortcuts, folders and Quick Insert");
+    try { store.Export(file, data); throw new Exception("Export replaced live file"); }
+    catch (IOException) { Check(store.Load().WebApps.Count == 0, "Protect active settings from export"); }
+    data.WebApps.Clear();
+    var invalid = Path.Combine(dir.FullName, "invalid.json");
+    File.WriteAllText(invalid, """{"Profiles":[{}]}""");
+    try { importer.ReadImport(invalid); throw new Exception("Accepted incomplete profile"); }
+    catch (InvalidDataException) { Check(true, "Reject incomplete backup"); }
+    var conflicting = new AppSettings { Expander = new() { Snippets = [new("same", "a"), new("same", "b")] } };
+    importer.Export(invalid, conflicting);
+    try { importer.ReadImport(invalid); throw new Exception("Accepted duplicate shortcut"); }
+    catch (ArgumentException) { Check(importer.Load().SelectedProfile == "Work", "Invalid shortcuts leave current backup destination unchanged"); }
+    var damaged = dir.CreateSubdirectory("damaged");
+    File.WriteAllText(Path.Combine(damaged.FullName, "profiles.json"), "invalid");
+    var blockedImport = new SettingsStore(damaged.FullName);
+    var fallbackData = blockedImport.Load();
+    Check(blockedImport.SavingBlocked, "Damaged store starts in recovery mode");
+    blockedImport.InstallImport(fallbackData, blockedImport.ReadImport(portable));
+    Check(blockedImport.Load().SelectedProfile == "Work" && File.ReadAllText(damaged.GetFiles("*.damaged-*").Single().FullName) == "invalid",
+        "Explicit import repairs a blocked store while retaining damaged data");
     var snapshot = data.Profiles[0].Snapshot();
     data.Profiles[0].Applications[0].Windows[0].X = 0;
     data.Profiles[0].Applications.Clear();

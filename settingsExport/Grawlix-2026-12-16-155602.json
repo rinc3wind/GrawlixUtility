@@ -1,0 +1,205 @@
+{
+  "Expander": {
+    "Enabled": true,
+    "QuickInsertEnabled": true,
+    "QuickInsertHotkey": "Ctrl \u002B Space",
+    "Prefix": "%",
+    "AfterSpace": true,
+    "Exclusions": "",
+    "Snippets": [
+      {
+        "Key": "email",
+        "Text": "bohus.travnicek@gmail.com",
+        "Folder": "Personal"
+      },
+      {
+        "Key": "mobil",
+        "Text": "0911811483",
+        "Folder": "Personal"
+      },
+      {
+        "Key": "ulica",
+        "Text": "J\u00E1na Smreka 11",
+        "Folder": "Personal"
+      },
+      {
+        "Key": "meno",
+        "Text": "Bohumil Tr\u00E1vni\u010Dek",
+        "Folder": "Personal"
+      },
+      {
+        "Key": "lipsum",
+        "Text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam diam quam, commodo tincidunt metus id, tempus sollicitudin urna. Curabitur sodales, eros eu cursus vehicula, sapien velit lacinia diam, quis tristique quam risus ac sapien. Morbi molestie varius congue. Maecenas facilisis, mi vel tempus mattis, mi arcu vulputate tellus, et pharetra metus ligula vel dolor. Morbi ex leo, ultrices vitae elementum eu, finibus sed diam. Sed consequat, augue congue condimentum eleifend, est nunc egestas urna, in faucibus ante felis in tellus. Nullam vitae odio in enim bibendum tempus. Aenean dignissim diam et venenatis imperdiet. Morbi interdum elit ut molestie maximus. Maecenas malesuada ut nisi ut dapibus.\r\n\r\nFusce ultrices non urna ac aliquam. Vivamus risus justo, luctus a sapien auctor, ornare tincidunt lorem. Morbi at ante lorem. Nulla suscipit arcu iaculis dolor aliquet finibus. Sed finibus eget mauris a ullamcorper. Pellentesque tempor purus vitae leo egestas, sit amet dapibus orci efficitur. Proin vehicula quam quis urna blandit volutpat. Integer pellentesque, quam id vulputate pharetra, libero risus egestas purus, sollicitudin ullamcorper elit ipsum quis odio. Morbi sollicitudin laoreet nisl, id ullamcorper tellus malesuada varius. Ut sed dolor magna. Integer posuere mattis erat, id euismod arcu fermentum at. Phasellus auctor sed nisi quis rhoncus.\r\n\r\nNulla mi magna, mollis in nisl eget, condimentum placerat turpis. Mauris mattis, orci nec maximus malesuada, ligula augue accumsan nunc, eget eleifend augue odio id dolor. Nullam at leo et ex sollicitudin fringilla. Proin volutpat elit ipsum, eget scelerisque augue volutpat vel. Proin finibus tristique mi sit amet molestie. Maecenas nec massa id enim vulputate scelerisque. Sed blandit, enim et semper tempor, arcu neque tincidunt urna, ut mattis magna sem eget odio. Sed gravida arcu eu auctor commodo. Fusce pharetra, massa id cursus ornare, nisi lorem tempus orci, nec dictum elit metus in sem. In hac habitasse platea dictumst.",
+        "Folder": "Coding"
+      },
+      {
+        "Key": "log",
+        "Text": "console.log()",
+        "Folder": "Coding"
+      },
+      {
+        "Key": "bd",
+        "Text": "Mature European cyberpunk graphic novel aesthetic. Gritty industrial futurism, weathered urban architecture, intricate cybernetic components, exposed mechanical infrastructure, worn clothing, and believable technological design. Bold black inkwork with dense fine crosshatching, deep chiaroscuro shadows, selective neon accents, and dramatic but controlled rim lighting. Strong contrast between illuminated surfaces and deep black shadows. Atmospheric perspective rendered through illustrated layers rather than photographic blur. Grounded dystopian realism, tactile materials, expressive character acting, and sophisticated visual storytelling. Neon lighting must enhance the hand-drawn illustration without obscuring its inkwork or making it resemble a CGI render.",
+        "Folder": "AI"
+      },
+      {
+        "Key": "review",
+        "Text": "# Codebase Audit, Optimisation \u0026 Bug Fixing\n\nAct as a senior software engineer tasked with improving the existing codebase\u0027s performance, reliability, security, and maintainability.\n\n## 1. Analyse the codebase\n\n- Thoroughly examine the project structure, architecture, dependencies, and implementation.\n- Understand existing functionality, business logic, and relationships between components before making changes.\n- Identify technical debt, architectural weaknesses, and inconsistencies.\n- Review existing tests, documentation, and configuration files.\n\n## 2. Identify and fix bugs\n\n- Look for logical errors, runtime exceptions, race conditions, memory leaks, and resource management issues.\n- Identify unhandled edge cases, missing validation, inconsistent state, and incorrect error handling.\n- Investigate and resolve root causes rather than masking symptoms.\n- Check for security vulnerabilities and unsafe coding practices.\n\n## 3. Optimise performance\n\n- Eliminate redundant computations, unnecessary operations, and duplicated logic.\n- Improve inefficient algorithms, data structures, database queries, and API calls.\n- Identify unnecessary rendering, excessive memory usage, and blocking operations.\n- Improve caching, resource loading, and asynchronous execution where appropriate.\n- Prioritise measurable improvements over premature optimisation.\n\n## 4. Improve code quality\n\n- Simplify unnecessarily complex implementations.\n- Remove verified dead code, unused imports, and redundant dependencies.\n- Improve readability, consistency, modularity, and maintainability.\n- Follow established project conventions and language-specific best practices.\n- Avoid overengineering and unnecessary abstractions.\n\n## 5. Implementation guidelines\n\n- Prioritise issues by severity, impact, and implementation risk.\n- Make incremental, focused changes rather than unnecessary rewrites.\n- Preserve existing functionality, business logic, public interfaces, and visual appearance.\n- Do not introduce breaking changes or new dependencies without justification.\n- Do not overwrite unrelated existing changes.\n- Flag uncertain or high-risk modifications instead of making assumptions.\n\n## 6. Verification\n\n- Run relevant tests, builds, linters, and type checks before and after modifications.\n- Add regression tests for identified bugs where appropriate.\n- Verify that optimisations produce actual improvements.\n- Ensure no new regressions are introduced.\n- Never claim successful verification if checks could not be executed.\n\n## 7. Final report\n\nProvide a concise summary containing:\n\n- Identified issues, categorised by severity.\n- Implemented fixes and optimisations.\n- Affected files and reasoning behind significant changes.\n- Measured performance improvements, where available.\n- Test results and verification status.\n- Remaining concerns and recommended future improvements.\n\nBe proactive, thorough, and pragmatic. Prioritise correctness, stability, and measurable improvements over cosmetic refactoring. Do not make changes solely for the sake of making changes.",
+        "Folder": "AI"
+      }
+    ],
+    "Folders": [
+      "AI",
+      "Personal",
+      "Coding"
+    ]
+  },
+  "AutoHeadphones": true,
+  "UseSlovak": false,
+  "SelectedProfile": "Work",
+  "MainWindowBounds": {
+    "X": 390,
+    "Y": 187,
+    "Width": 958,
+    "Height": 788,
+    "Maximized": false
+  },
+  "Profiles": [
+    {
+      "Name": "TTRPGs",
+      "Applications": [
+        {
+          "Path": "C:\\Users\\bohus\\AppData\\Local\\Discord\\Discord.exe",
+          "Windows": [],
+          "Name": "Discord"
+        },
+        {
+          "Path": "C:\\Users\\bohus\\AppData\\Local\\Programs\\obsidian\\Obsidian.exe",
+          "Windows": [],
+          "Name": "Obsidian"
+        },
+        {
+          "Path": "C:\\Users\\bohus\\AppData\\Local\\SumatraPDF\\SumatraPDF.exe",
+          "Windows": [],
+          "Name": "SumatraPDF"
+        },
+        {
+          "Path": "D:\\1Personal\\TTRPGs\\!Shortcuts\\OBS.lnk",
+          "Windows": [
+            {
+              "X": -1927,
+              "Y": 0,
+              "Width": 974,
+              "Height": 1039,
+              "Maximized": false
+            }
+          ],
+          "Name": "OBS"
+        },
+        {
+          "Path": "D:\\1Personal\\TTRPGs\\!Shortcuts\\foundry.bat",
+          "Windows": [
+            {
+              "X": 10,
+              "Y": 10,
+              "Width": 945,
+              "Height": 1012,
+              "Maximized": true
+            }
+          ],
+          "Name": "foundry"
+        }
+      ]
+    },
+    {
+      "Name": "Default",
+      "Applications": [
+        {
+          "Path": "C:\\Program Files\\totalcmd\\TOTALCMD64.EXE",
+          "Windows": [
+            {
+              "X": -1927,
+              "Y": 0,
+              "Width": 974,
+              "Height": 1039,
+              "Maximized": false
+            }
+          ],
+          "Name": "TOTALCMD64"
+        },
+        {
+          "Path": "C:\\Users\\bohus\\AppData\\Local\\Vivaldi\\Application\\vivaldi.exe",
+          "Windows": [
+            {
+              "X": -967,
+              "Y": 0,
+              "Width": 974,
+              "Height": 1039,
+              "Maximized": false
+            }
+          ],
+          "Name": "vivaldi"
+        },
+        {
+          "Path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "Windows": [],
+          "Name": "chrome"
+        }
+      ]
+    },
+    {
+      "Name": "Work",
+      "Applications": [
+        {
+          "Path": "C:\\Program Files\\totalcmd\\TOTALCMD64.EXE",
+          "Windows": [],
+          "Name": "TOTALCMD64"
+        },
+        {
+          "Path": "C:\\Users\\bohus\\AppData\\Local\\Vivaldi\\Application\\vivaldi.exe",
+          "Windows": [],
+          "Name": "vivaldi"
+        },
+        {
+          "Path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "Windows": [],
+          "Name": "chrome"
+        },
+        {
+          "Path": "C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.0.0_x64__8wekyb3d8bbwe\\pwsh.exe",
+          "Windows": [],
+          "Name": "pwsh"
+        },
+        {
+          "Path": "C:\\Users\\bohus\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+          "Windows": [],
+          "Name": "Code"
+        },
+        {
+          "Path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\OpenVPN\\OpenVPN GUI.lnk",
+          "Windows": [],
+          "Name": "OpenVPN GUI"
+        }
+      ]
+    }
+  ],
+  "ChromePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "WebApps": [
+    {
+      "Url": "https://www.youtube.com/"
+    },
+    {
+      "Url": "http://192.168.0.144:30000/"
+    },
+    {
+      "Url": "http://ugrawlixa.tplinkdns.com:30000/"
+    },
+    {
+      "Url": "https://www.chess.com/sk"
+    }
+  ],
+  "StartAutomaticallyOnWindowsBoot": true,
+  "ScheduledStartupPath": "D:\\1Personal\\projects\\GrawlixUtility\\bin\\Debug\\net11.0-windows\\GrawlixUtility.exe",
+  "StartMicrophoneToggleAutomatically": true,
+  "MinimizeToTrayOnExit": true
+}

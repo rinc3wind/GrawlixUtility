@@ -10,6 +10,11 @@ internal static class Ui
     {
         Slovak = slovak;
         var resources = System.Windows.Application.Current.Resources;
+        resources["UiBackup"] = Text("Backup and restore", "Záloha a obnovenie");
+        resources["UiBackupHint"] = Text("Includes settings, layouts, web links, folders and shortcuts. The JSON file contains plain text, including your replacement text. Keep it private.",
+            "Zahŕňa nastavenia, rozloženia, webové odkazy, priečinky a skratky. Súbor JSON obsahuje aj texty náhrad v čitateľnej podobe. Uchovávajte ho v súkromí.");
+        resources["UiExport"] = Text("Export backup…", "Exportovať zálohu…");
+        resources["UiImport"] = Text("Import backup…", "Importovať zálohu…");
         resources["UiExpandEnable"] = Text("Enable Text Expander", "Zapnúť Text Expander");
         resources["UiQuickEnable"] = Text("Enable Quick Insert", "Zapnúť rýchle vkladanie");
         resources["UiQuickHotkey"] = Text("Quick Insert hotkey", "Klávesová skratka na rýchle vkladanie");
