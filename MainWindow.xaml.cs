@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly AudioDeviceNames.Inputs _inputs;
     private readonly System.Windows.Forms.ToolStripItem _trayMute, _trayReconnect;
     private ScrollLockShortcut? _shortcut;
+    private bool MicrophoneEnabled => _shortcut?.MicrophoneEnabled == true;
     private IDisposable? _audioSubscription;
     private bool _closing;
     private string? _micError;
@@ -106,14 +107,14 @@ public partial class MainWindow : Window
         AddTrayItem("Open Grawlix Utility", "Otvoriť Grawlix Utility", (_, _) => RestoreFromTray());
         _inputs = new(() => Dispatcher.InvokeAsync(() =>
         {
-            if (!_closing && _shortcut is not null) DisplayMicrophone();
+            if (!_closing && MicrophoneEnabled) DisplayMicrophone();
         }));
         _trayMute = AddTrayItem("Toggle microphone", "Prepnúť mikrofón", (_, _) => ToggleMicrophone(_buttonMute));
         _trayMute.Enabled = false;
         _micHealth.Tick += (_, _) => RecheckAudio();
         _trayReconnect = AddTrayItem("Reconnect microphone controls", "Obnoviť ovládanie mikrofónu", (_, _) =>
         {
-            if (_shortcut is null) return;
+            if (!MicrophoneEnabled) return;
             _verificationWarning = null;
             RecheckAudio(notify: true);
         });
@@ -137,6 +138,11 @@ public partial class MainWindow : Window
         _initializingStartupSettings = false;
         if (_store.SavingBlocked) return;
         if (_settings.StartMicrophoneToggleAutomatically) EnableShortcut();
+        else
+        {
+            try { EnsureScrollLock(); }
+            catch (Exception ex) { _micError = ex.Message; }
+        }
         Dispatcher.InvokeAsync(() =>
         {
             if (_closing) return;
@@ -235,9 +241,38 @@ public partial class MainWindow : Window
         if (element is TabItem tabItem) tabItem.IsSelected = true;
     }
 
+    private ScrollLockShortcut EnsureScrollLock() =>
+        _shortcut ??= new(Dispatcher, () => ToggleMicrophone(), SwitchToSpeakers);
+
+    private void SwitchToSpeakers()
+    {
+        if (_closing) return;
+        string message;
+        var icon = System.Windows.Forms.ToolTipIcon.Warning;
+        try
+        {
+            var speakers = AudioDeviceNames.SwitchToSpeakers();
+            if (speakers != null)
+            {
+                icon = System.Windows.Forms.ToolTipIcon.Info;
+                message = speakers.Name;
+            }
+            else message = Ui.Text("No active speakers found. Audio output unchanged.",
+                "Nenašli sa aktívne reproduktory. Zvukový výstup zostal nezmenený.");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log(ex);
+            message = Ui.Text("Could not switch to speakers. Check Sound settings.",
+                "Nepodarilo sa prepnúť na reproduktory. Skontrolujte nastavenia zvuku.");
+        }
+        try { _trayIcon.ShowBalloonTip(3000, (string)FindResource("UiAudioOutput"), message, icon); }
+        catch (Exception ex) { Diagnostics.Log(ex); }
+    }
+
     private void EnableShortcut()
     {
-        if (_shortcut is not null) return;
+        if (MicrophoneEnabled) return;
         try
         {
             // Older releases may still own Scroll Lock and react to LED changes.
@@ -245,7 +280,7 @@ public partial class MainWindow : Window
             foreach (var process in legacy) process.Dispose();
             if (legacy.Length > 0)
                 throw new InvalidOperationException(Ui.Text("Exit the old MicToggle tray app before enabling Scroll Lock.", "Pred zapnutím skratky Scroll Lock ukončite starú aplikáciu MicToggle v oblasti oznámení."));
-            _shortcut = new(Dispatcher, () => ToggleMicrophone());
+            EnsureScrollLock().SetMicrophoneEnabled(true);
             _micHealth.Start();
             _micError = null;
         }
@@ -269,7 +304,7 @@ public partial class MainWindow : Window
     private void RefreshMicrophones(bool notify = false)
     {
         if (_closing) return;
-        if (_shortcut is null && !MicrophonePanel.IsVisible)
+        if (!MicrophoneEnabled && !MicrophonePanel.IsVisible)
         {
             _audioSubscription?.Dispose();
             _audioSubscription = null;
@@ -279,7 +314,7 @@ public partial class MainWindow : Window
         }
         _audioSubscription ??= AudioDeviceNames.Subscribe(QueueAudioRefresh);
         if (MicrophonePanel.IsVisible) RefreshMicrophoneDeviceNames();
-        if (_shortcut is not null)
+        if (MicrophoneEnabled)
         {
             try
             {
@@ -316,7 +351,7 @@ public partial class MainWindow : Window
 
     private void RecheckAudio(bool notify = false)
     {
-        if (_closing || _shortcut is null) return;
+        if (_closing || !MicrophoneEnabled) return;
         // The Windows Audio service can restart without delivering a final device event.
         _audioSubscription?.Dispose();
         _audioSubscription = null;
@@ -325,7 +360,7 @@ public partial class MainWindow : Window
 
     private async void ToggleMicrophone(bool? desiredMute = null)
     {
-        if (_closing || _shortcut is null) return;
+        if (_closing || !MicrophoneEnabled) return;
         int generation = ++_micGeneration;
         _verificationWarning = null;
         _micError = null;
@@ -361,7 +396,7 @@ public partial class MainWindow : Window
         for (int check = 0; check < delays.Length; check++)
         {
             await Task.Delay(delays[check]);
-            if (_closing || _shortcut is null || generation != _micGeneration) return;
+            if (_closing || !MicrophoneEnabled || generation != _micGeneration) return;
             try
             {
                 _inputs.Reconnect();
@@ -396,7 +431,7 @@ public partial class MainWindow : Window
 
     private void DisplayMicrophone(bool notify = false)
     {
-        var enabled = _shortcut is not null;
+        var enabled = MicrophoneEnabled;
         var state = MicState.Unavailable;
         bool zeroLevel = false;
         try
@@ -406,7 +441,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { _micError = ex.Message; }
 
-        try { _shortcut?.SetLight(state is MicState.Active or MicState.Mixed); }
+        try { if (enabled) _shortcut?.SetLight(state is MicState.Active or MicState.Mixed); }
         catch (Exception ex) { _micError = ex.Message; }
 
         var label = !enabled ? Ui.Text("Shortcut disabled", "Skratka je vypnutá") : state switch
@@ -555,8 +590,7 @@ public partial class MainWindow : Window
         ++_micGeneration;
         _micHealth.Stop();
         _verificationWarning = null;
-        _shortcut?.Dispose();
-        _shortcut = null;
+        _shortcut?.SetMicrophoneEnabled(false);
         _inputs.Dispose();
         _micError = null;
         RefreshMicrophones();

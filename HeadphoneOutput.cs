@@ -33,15 +33,17 @@ public static partial class AudioDeviceNames
         [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, AudioDeviceRole role);
     }
 
-    private static bool IsHeadphone(IMMDevice device)
+    private enum FormFactor : uint { Unknown = 0, Speakers = 1, Headphones = 3, Headset = 5 }
+
+    private static FormFactor GetFormFactor(IMMDevice device)
     {
         Marshal.ThrowExceptionForHR(device.OpenPropertyStore(0, out var store));
         try
         {
-            // PKEY_AudioEndpoint_FormFactor: Headphones = 3, Headset = 5.
+            // PKEY_AudioEndpoint_FormFactor
             var key = new PropertyKey(new Guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"), 0);
             Marshal.ThrowExceptionForHR(store.GetValue(ref key, out var value));
-            try { return value.Type == VariantType.UInt32 && value.Number is 3 or 5; }
+            try { return value.Type == VariantType.UInt32 ? (FormFactor)value.Number : FormFactor.Unknown; }
             finally { PropVariantClear(ref value); }
         }
         finally { Marshal.ReleaseComObject(store); }
@@ -110,6 +112,43 @@ public static partial class AudioDeviceNames
         finally { Marshal.ReleaseComObject(source); }
     }
 
+    internal static AudioDeviceInfo? FindSpeakers()
+    {
+        var source = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+        try
+        {
+            var speakers = ActiveDevices<AudioDeviceInfo>(source, DataFlow.Render, device =>
+                GetFormFactor(device) == FormFactor.Speakers ? ReadDevice(device) : null);
+            return ChooseSpeakers(speakers, DefaultId(source, DataFlow.Render, AudioDeviceRole.Multimedia));
+        }
+        finally { Marshal.ReleaseComObject(source); }
+    }
+
+    internal static AudioDeviceInfo? ChooseSpeakers(IEnumerable<AudioDeviceInfo> devices, string? current)
+    {
+        // Virtual cables can also advertise the Windows Speakers form factor.
+        return devices.Where(d => !d.Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase) &&
+                                  !d.Name.Contains("Virtual Cable", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(d => string.Equals(d.Id, current, StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault();
+    }
+
+    internal static AudioDeviceInfo? SwitchToSpeakers()
+    {
+        var target = FindSpeakers();
+        if (target == null) return null;
+        SetDefaultDevice(DataFlow.Render, target.Id);
+        var source = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+        try
+        {
+            foreach (var role in Enum.GetValues<AudioDeviceRole>())
+                if (!string.Equals(DefaultId(source, DataFlow.Render, role), target.Id, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Windows did not confirm the speaker output.");
+            return target;
+        }
+        finally { Marshal.ReleaseComObject(source); }
+    }
+
     internal static Dictionary<AudioDeviceRole, string> OutputChanges(List<string> headphones,
         Dictionary<AudioDeviceRole, string?> defaults)
     {
@@ -130,7 +169,7 @@ public static partial class AudioDeviceNames
         {
             source = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
             var headphones = ActiveDevices<string>(source, DataFlow.Render, device =>
-                IsHeadphone(device) && device.GetId(out var id) >= 0 ? id : null);
+                GetFormFactor(device) is FormFactor.Headphones or FormFactor.Headset && device.GetId(out var id) >= 0 ? id : null);
             if (headphones.Count == 0)
                 return Ui.Text("No active headphones found. Audio output unchanged.",
                     "Nenašli sa aktívne slúchadlá. Zvukový výstup zostal nezmenený.");

@@ -2,6 +2,8 @@
 
 Grawlix Utility is a Windows desktop app for saving and restoring window layouts, opening webpages as Chrome app windows, and controlling microphone mute with a global Scroll Lock shortcut.
 
+Press **Ctrl + Scroll Lock** to switch Windows playback and calls to active speakers without toggling the microphone. This works from the tray even when the microphone shortcut is disabled. The shortcut skips VB-Audio and Virtual Cable endpoints. Automatic headphone switching on unmute still follows your settings.
+
 ## Text Expander
 
 1. Open **Text Expander**, check **Enable Text Expander** and click **Apply**.

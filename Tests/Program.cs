@@ -376,6 +376,28 @@ await RestoreAsync(missing, text => message = text).WaitAsync(TimeSpan.FromSecon
 Check(message.Contains("file unavailable"), "Missing launch returns without polling");
 
 bool held = false;
+Check(ScrollLockShortcut.IsScrollEvent(0x03, 0x46, 0) && ScrollLockShortcut.IsScrollEvent(0x03, 0x46, 0x80),
+    "Recognize Ctrl + Scroll Lock as nonextended VK_CANCEL on press and release");
+Check(!ScrollLockShortcut.IsScrollEvent(0x03, 0x46, 1) && !ScrollLockShortcut.IsScrollEvent(0x03, 0x45, 0),
+    "Leave Ctrl + Pause and unrelated Break events alone");
+Check(ScrollLockShortcut.IsScrollEvent(0x91, 0x46, 0) && !ScrollLockShortcut.IsScrollEvent(0x91, 0x46, 0x10) &&
+    !ScrollLockShortcut.IsScrollEvent(0x03, 0x46, 0x10), "Ignore injected Scroll Lock and Break events");
+foreach (bool enabled in new[] { false, true })
+    Check(ScrollLockShortcut.Resolve(enabled, true, false) == ScrollLockShortcut.ShortcutAction.Speakers,
+        $"Ctrl + Scroll Lock only selects speakers with microphone control {enabled}");
+Check(ScrollLockShortcut.Resolve(true, false, false) == ScrollLockShortcut.ShortcutAction.Microphone &&
+    ScrollLockShortcut.Resolve(false, false, false) == ScrollLockShortcut.ShortcutAction.Pass,
+    "Plain Scroll Lock follows microphone shortcut setting");
+Check(ScrollLockShortcut.Resolve(true, true, true) == ScrollLockShortcut.ShortcutAction.Pass,
+    "Other Ctrl combinations do not toggle the microphone");
+var cable = new AudioDeviceInfo("virtual", "Speakers (VB-Audio Virtual Cable)");
+var real = new AudioDeviceInfo("real", "Speakers (Realtek USB Audio)");
+Check(AudioDeviceNames.ChooseSpeakers([cable, real], cable.Id) == real, "Skip virtual speaker output");
+Check(AudioDeviceNames.ChooseSpeakers([cable], null) == null, "No speaker fallback to a virtual cable");
+var activeSpeaker = new AudioDeviceInfo("usb", "USB Speakers");
+Check(AudioDeviceNames.ChooseSpeakers([real, activeSpeaker], "USB") == activeSpeaker, "Keep active speakers selected");
+if (args.Contains("--devices"))
+    Console.WriteLine($"Ctrl + Scroll Lock target: {AudioDeviceNames.FindSpeakers()?.Name ?? "none"}");
 Check(ScrollLockShortcut.PressedOnce(ref held, true) &&
       !ScrollLockShortcut.PressedOnce(ref held, true) &&
       !ScrollLockShortcut.PressedOnce(ref held, false) &&

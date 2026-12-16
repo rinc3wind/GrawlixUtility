@@ -82,7 +82,7 @@ internal static class Ui
         resources["UiReady"] = Text("Ready", "Pripravené");
         resources["UiInputs"] = Text("Scroll Lock affects these default input devices:", "Scroll Lock ovláda tieto predvolené vstupné zariadenia:");
         resources["UiSettings"] = Text("Settings", "Nastavenia");
-        resources["UiShortcutHint"] = Text("The shortcut works while Grawlix is in the system tray. Disabling it leaves the microphone unchanged.", "Skratka funguje aj vtedy, keď je Grawlix v oblasti oznámení. Jej vypnutím sa stav mikrofónu nezmení.");
+        resources["UiShortcutHint"] = Text("Ctrl + Scroll Lock switches audio to speakers even when the microphone shortcut is off. Both shortcuts work from the tray.", "Ctrl + Scroll Lock prepne zvuk na reproduktory aj pri vypnutej skratke mikrofónu. Obe skratky fungujú aj na pozadí.");
         resources["UiNextStart"] = Text("This setting takes effect the next time Grawlix Utility opens.", "Zmena sa prejaví pri ďalšom spustení Grawlix Utility.");
         resources["UiWeb"] = Text("Webpages", "Webové stránky");
         resources["UiUrl"] = Text("Enter a webpage URL (e.g. https://example.com)", "Zadajte adresu stránky (napr. https://example.com)");
