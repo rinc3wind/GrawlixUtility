@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -20,8 +22,27 @@ internal static class WebMetadata
         return Path.Combine(SettingsStore.Local, "GrawlixUtility", folder, hash + extension);
     }
 
-    private static async Task<T?> CachedAsync<T>(string path, int limit, Func<byte[], T?> decode,
-        Func<Task<byte[]?>> fetch) where T : class
+    private static class Pending<T> where T : class
+    {
+        internal static readonly ConcurrentDictionary<string, Lazy<Task<T?>>> Reads = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static Task<T?> CachedAsync<T>(string path, int limit, Func<byte[], T?> decode,
+        Func<Task<(byte[] Bytes, T Value)?>> fetch) where T : class
+    {
+        // Pages on the same origin share a favicon. Only the winning lazy task
+        // gets a download slot, and only that task removes its pending entry.
+        return Pending<T>.Reads.GetOrAdd(path, _ => new Lazy<Task<T?>>(Load)).Value;
+
+        async Task<T?> Load()
+        {
+            try { return await ReadOrFetchAsync(path, limit, decode, fetch).ConfigureAwait(false); }
+            finally { Pending<T>.Reads.TryRemove(path, out _); }
+        }
+    }
+
+    private static async Task<T?> ReadOrFetchAsync<T>(string path, int limit, Func<byte[], T?> decode,
+        Func<Task<(byte[] Bytes, T Value)?>> fetch) where T : class
     {
         await Slots.WaitAsync().ConfigureAwait(false);
         try
@@ -30,7 +51,7 @@ internal static class WebMetadata
             try
             {
                 var file = new FileInfo(path);
-                if (file.Exists && file.Length <= limit)
+                if (file.Exists && file.Length > 0 && file.Length <= limit)
                 {
                     stale = decode(await File.ReadAllBytesAsync(path).ConfigureAwait(false));
                     if (stale is not null && DateTime.UtcNow - file.LastWriteTimeUtc < CacheLifetime) return stale;
@@ -39,15 +60,20 @@ internal static class WebMetadata
             catch (Exception ex) { Diagnostics.Log(ex); }
             try
             {
-                var bytes = await fetch().ConfigureAwait(false);
-                if (bytes is null || decode(bytes) is not { } value) return stale;
+                if (await fetch().ConfigureAwait(false) is not { } result) return stale;
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                    var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        await File.WriteAllBytesAsync(temporary, result.Bytes).ConfigureAwait(false);
+                        File.Move(temporary, path, overwrite: true);
+                    }
+                    finally { File.Delete(temporary); }
                 }
                 catch (Exception ex) { Diagnostics.Log(ex); }
-                return value;
+                return result.Value;
             }
             catch (Exception ex) { Diagnostics.Log(ex); return stale; }
         }
@@ -56,10 +82,15 @@ internal static class WebMetadata
 
     internal static async Task<byte[]> ReadLimitedAsync(Stream stream, int limit, bool prefix, CancellationToken token)
     {
-        var buffer = new byte[prefix ? limit : limit + 1];
-        var length = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, token).ConfigureAwait(false);
-        if (length > limit) throw new InvalidDataException("Icon exceeds download limit.");
-        return buffer[..length];
+        var buffer = ArrayPool<byte>.Shared.Rent(limit);
+        try
+        {
+            var length = await stream.ReadAtLeastAsync(buffer.AsMemory(0, limit), limit, false, token).ConfigureAwait(false);
+            if (!prefix && length == limit && await stream.ReadAsync(new byte[1], token).ConfigureAwait(false) != 0)
+                throw new InvalidDataException("Icon exceeds download limit.");
+            return buffer[..length];
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
 
     private static async Task<byte[]> DownloadAsync(Uri uri, bool title)
@@ -88,7 +119,7 @@ internal static class WebMetadata
         CachedAsync(CachePath(uri.AbsoluteUri, "title-cache", ".txt"), TitleLimit, b => Encoding.UTF8.GetString(b), async () =>
         {
             var title = ParseTitle(Encoding.UTF8.GetString(await DownloadAsync(uri, true).ConfigureAwait(false)));
-            return string.IsNullOrEmpty(title) ? null : Encoding.UTF8.GetBytes(title);
+            return string.IsNullOrEmpty(title) ? null : (Encoding.UTF8.GetBytes(title), title);
         });
 
     private static BitmapImage DecodeIcon(byte[] bytes)
@@ -112,8 +143,7 @@ internal static class WebMetadata
                 try
                 {
                     var bytes = await DownloadAsync(new Uri(uri, name), false).ConfigureAwait(false);
-                    DecodeIcon(bytes);
-                    return bytes;
+                    return (bytes, DecodeIcon(bytes));
                 }
                 catch (Exception ex) { Diagnostics.Log(ex); }
             }

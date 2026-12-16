@@ -6,10 +6,6 @@ internal sealed record AudioDeviceInfo(string Id, string Name);
 
 public static partial class AudioDeviceNames
 {
-    private static readonly Guid DeviceEnumeratorClassId = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
-    private static readonly Guid DeviceEnumeratorInterfaceId = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
-    private static readonly Guid DeviceInterfaceId = new("D666063F-1587-4E43-81F1-B948E807363F");
-    private static readonly Guid PropertyStoreInterfaceId = new("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
     private static readonly PropertyKey DeviceFriendlyNameKey = new(
         new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
 
@@ -17,14 +13,30 @@ public static partial class AudioDeviceNames
     {
         IMMDeviceEnumerator? enumerator = null;
         IMMDevice? device = null;
-        IPropertyStore? propertyStore = null;
-
         try
         {
-            var enumeratorType = Type.GetTypeFromCLSID(DeviceEnumeratorClassId, throwOnError: true)!;
-            enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(enumeratorType)!;
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
             Marshal.ThrowExceptionForHR(enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, role, out device));
 
+            return ReadDevice(device);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log(ex);
+            return null;
+        }
+        finally
+        {
+            if (device is not null && Marshal.IsComObject(device)) Marshal.ReleaseComObject(device);
+            if (enumerator is not null && Marshal.IsComObject(enumerator)) Marshal.ReleaseComObject(enumerator);
+        }
+    }
+
+    private static AudioDeviceInfo? ReadDevice(IMMDevice device)
+    {
+        IPropertyStore? propertyStore = null;
+        try
+        {
             Marshal.ThrowExceptionForHR(device.GetId(out var id));
             Marshal.ThrowExceptionForHR(device.OpenPropertyStore(0, out propertyStore));
             var key = DeviceFriendlyNameKey;
@@ -37,25 +49,15 @@ public static partial class AudioDeviceNames
             }
             finally { PropVariantClear(ref value); }
         }
-        catch (Exception ex)
-        {
-            Diagnostics.Log(ex);
-            return null;
-        }
-        finally
-        {
-            if (propertyStore is not null && Marshal.IsComObject(propertyStore)) Marshal.ReleaseComObject(propertyStore);
-            if (device is not null && Marshal.IsComObject(device)) Marshal.ReleaseComObject(device);
-            if (enumerator is not null && Marshal.IsComObject(enumerator)) Marshal.ReleaseComObject(enumerator);
-        }
+        finally { if (propertyStore != null) Marshal.ReleaseComObject(propertyStore); }
     }
 
     [DllImport("ole32.dll")]
     private static extern int PropVariantClear(ref PropVariant value);
 
-    private enum DataFlow { Render = 0, Capture = 1, All = 2 }
+    internal enum DataFlow { Render = 0, Capture = 1, All = 2 }
     internal enum AudioDeviceRole { Console = 0, Multimedia = 1, Communications = 2 }
-    private enum VariantType : ushort { String = 31 }
+    private enum VariantType : ushort { UInt32 = 19, String = 31 }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct PropertyKey(Guid formatId, uint propertyId)
@@ -69,6 +71,7 @@ public static partial class AudioDeviceNames
     {
         [FieldOffset(0)] public VariantType Type;
         [FieldOffset(8)] public IntPtr Pointer;
+        [FieldOffset(8)] public uint Number;
     }
 
     public static IDisposable? Subscribe(Action changed)
@@ -107,7 +110,7 @@ public static partial class AudioDeviceNames
         public int Removed(IntPtr id) { _changed(); return 0; }
         public int DefaultChanged(int flow, int role, IntPtr id)
         {
-            if (flow == (int)DataFlow.Capture) _changed();
+            _changed();
             return 0;
         }
         public int PropertyChanged(IntPtr id, PropertyKey key)
@@ -133,7 +136,7 @@ public static partial class AudioDeviceNames
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(DataFlow dataFlow, uint stateMask, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(DataFlow dataFlow, uint stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(DataFlow dataFlow, AudioDeviceRole role, out IMMDevice device);
         [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
         [PreserveSig] int RegisterEndpointNotificationCallback([MarshalAs(UnmanagedType.Interface)] INotifications callback);

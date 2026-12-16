@@ -67,6 +67,10 @@ public sealed class WebAppEntry : System.ComponentModel.INotifyPropertyChanged
 
     public string Url { get; set; } = "";
 
+    internal static bool IsWebAddress(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) &&
+        uri.Scheme is "http" or "https" && !string.IsNullOrWhiteSpace(uri.Host);
+
     [JsonIgnore]
     public ImageSource? Icon
     {
@@ -95,6 +99,7 @@ public sealed class WebAppEntry : System.ComponentModel.INotifyPropertyChanged
 
     private async Task LoadAsync(bool icon)
     {
+        if (!IsWebAddress(Url)) return;
         try
         {
             if (icon) _icon = await WebMetadata.IconAsync(new Uri(Url));
@@ -140,6 +145,9 @@ public sealed class Profile : System.ComponentModel.INotifyPropertyChanged
 
 public sealed class AppSettings
 {
+    public ExpansionOptions Expander { get; set; } = new();
+    public bool AutoHeadphones { get; set; } = true;
+    public bool UseSlovak { get; set; }
     public string SelectedProfile { get; set; } = "Default";
     public WindowRect? MainWindowBounds { get; set; }
     public ObservableCollection<Profile> Profiles { get; set; } = [new Profile()];

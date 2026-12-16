@@ -68,25 +68,25 @@
     </Style>
   </Window.Resources>
   <TabControl Margin="30" SelectedIndex="0">
-    <TabItem><TabItem.Header><Button Content="Layouts" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click" /></TabItem.Header>
+    <TabItem><TabItem.Header><Button Content="{DynamicResource UiLayouts}" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click" /></TabItem.Header>
       <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="20"/><RowDefinition Height="*"/><RowDefinition Height="20"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="16">
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <TextBlock Text="PROFILE" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MaxWidth="220"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="{DynamicResource UiProfile}" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
         <ComboBox x:Name="ProfileCombo" Grid.Column="1" SelectionChanged="ProfileCombo_SelectionChanged">
           <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{StaticResource TextMain}" /></DataTemplate></ComboBox.ItemTemplate>
         </ComboBox>
-        <Button Grid.Column="3" Content="＋ New profile" Click="NewProfile_Click" Margin="0,0,8,0" />
-        <Button Grid.Column="4" Content="Rename" Click="RenameProfile_Click" Margin="0,0,8,0" />
-        <Button Grid.Column="5" Content="Delete profile" Click="DeleteProfile_Click" Margin="0,0,8,0" />
+        <Button Grid.Column="3" Content="{DynamicResource UiNewProfile}" Click="NewProfile_Click" Margin="0,0,8,0" />
+        <Button Grid.Column="4" Content="{DynamicResource UiRename}" Click="RenameProfile_Click" Margin="0,0,8,0" />
+        <Button Grid.Column="5" Content="{DynamicResource UiDeleteProfile}" Click="DeleteProfile_Click" Margin="0,0,8,0" />
       </Grid>
     </Border>
     <Grid Grid.Row="2">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="12"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel><TextBlock Text="Applications" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Drop an app or shortcut here, or add it from disk." Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0"/></StackPanel>
-        <Button Grid.Column="1" Content="＋ Add executable" Click="AddExecutable_Click" VerticalAlignment="Center" />
+        <StackPanel><TextBlock Text="{DynamicResource UiApps}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{DynamicResource UiDropHint}" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0"/></StackPanel>
+        <Button Grid.Column="1" Content="{DynamicResource UiAddExecutable}" Click="AddExecutable_Click" VerticalAlignment="Center" />
       </Grid>
       <Border Grid.Column="0" Grid.Row="2" x:Name="DropZone" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="8">
         <Grid><ListBox x:Name="ApplicationsList" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextMain}" ItemsSource="{Binding Applications}" ItemContainerStyle="{StaticResource AppListItemStyle}" AllowDrop="True" DragOver="List_DragOver" Drop="List_Drop">
@@ -94,22 +94,22 @@
             <Border Width="34" Height="34" CornerRadius="8" Background="#29364A" VerticalAlignment="Center" Padding="3"><Grid><TextBlock Text="▣" Foreground="{StaticResource Accent}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Icon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" /></Grid></Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"/><TextBlock Text="{Binding Path}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,3,0,0"/></StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Content="Run" Padding="12,6" Margin="0,0,8,0" Click="RunExecutable_Click" Tag="{Binding}" />
-              <Button Content="Remove" Padding="10,6" Click="RemoveExecutable_Click" Tag="{Binding}" />
+              <Button Content="{DynamicResource UiRun}" Padding="12,6" Margin="0,0,8,0" Click="RunExecutable_Click" Tag="{Binding}" />
+              <Button Content="{DynamicResource UiRemove}" Padding="10,6" Click="RemoveExecutable_Click" Tag="{Binding}" />
             </StackPanel>
           </Grid></DataTemplate></ListBox.ItemTemplate>
         </ListBox>
-          <StackPanel x:Name="EmptyHint" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="＋" Foreground="{StaticResource Accent}" FontSize="26" HorizontalAlignment="Center"/><TextBlock Text="Drop executable files to add them" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,8,0,0"/></StackPanel>
+          <StackPanel x:Name="EmptyHint" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="＋" Foreground="{StaticResource Accent}" FontSize="26" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource UiDrop}" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,8,0,0"/></StackPanel>
         </Grid>
       </Border>
     </Grid>
     <Grid Grid.Row="4" Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <DockPanel VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="StatusText" Text="Ready" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
-      <Button Grid.Column="1" x:Name="SaveLayoutButton" Content="Save current layout" Click="SaveLayout_Click" />
+      <DockPanel VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="StatusText" Text="{DynamicResource UiReady}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
+      <Button Grid.Column="1" x:Name="SaveLayoutButton" Content="{DynamicResource UiSaveLayout}" Click="SaveLayout_Click" />
     </Grid>
     <Grid Grid.Row="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-      <CheckBox x:Name="CloseAllCheckBox" Content="Close all" VerticalAlignment="Center" />
-      <Button Grid.Column="2" x:Name="RestoreLayoutButton" Content="Restore layout" Background="#3977D5" BorderBrush="#3977D5" FontSize="14" Padding="16,12" Click="RestoreLayout_Click" />
+      <CheckBox x:Name="CloseAllCheckBox" Content="{DynamicResource UiCloseAll}" VerticalAlignment="Center" />
+      <Button Grid.Column="2" x:Name="RestoreLayoutButton" Content="{DynamicResource UiRestore}" Background="#3977D5" BorderBrush="#3977D5" FontSize="14" Padding="16,12" Click="RestoreLayout_Click" />
     </Grid>
       </Grid>
     </TabItem>
@@ -119,16 +119,16 @@
         <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="16">
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <TextBlock Text="CHROME" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
-            <TextBlock x:Name="ChromePathText" Grid.Column="1" Text="No Chrome executable selected" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
-            <Button Grid.Column="2" Content="Select Chrome…" Click="SelectChrome_Click" />
+            <TextBlock x:Name="ChromePathText" Grid.Column="1" Text="{DynamicResource UiChromeMissing}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
+            <Button Grid.Column="2" Content="{DynamicResource UiChromeSelect}" Click="SelectChrome_Click" />
           </Grid>
         </Border>
         <Grid Grid.Row="2">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="12"/><RowDefinition Height="Auto"/><RowDefinition Height="12"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <StackPanel><TextBlock Text="Webpages" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Add a webpage link or drop a URL shortcut here, then click Run to open it in a detached Chrome window." Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0"/></StackPanel>
+          <StackPanel><TextBlock Text="{DynamicResource UiWeb}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{DynamicResource UiLinkHint}" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0"/></StackPanel>
           <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBox x:Name="WebLinkInput" VerticalContentAlignment="Center" KeyDown="WebLinkInput_KeyDown" ToolTip="Enter a webpage URL (e.g. https://example.com)" />
-            <Button Grid.Column="2" Content="＋ Add link" Click="AddWebLink_Click" />
+            <TextBox x:Name="WebLinkInput" VerticalContentAlignment="Center" KeyDown="WebLinkInput_KeyDown" ToolTip="{DynamicResource UiUrl}" />
+            <Button Grid.Column="2" Content="{DynamicResource UiAddLink}" Click="AddWebLink_Click" />
           </Grid>
           <Border Grid.Row="4" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="8">
             <Grid><ListBox x:Name="WebAppsList" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextMain}" ItemContainerStyle="{StaticResource AppListItemStyle}" AllowDrop="True" DragOver="WebAppsList_DragOver" Drop="WebAppsList_Drop">
@@ -136,64 +136,172 @@
                 <Border Width="34" Height="34" CornerRadius="8" Background="#29364A" VerticalAlignment="Center" Padding="3"><Grid><TextBlock Text="↗" Foreground="{StaticResource Accent}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant"/></Grid></Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="13"/><TextBlock Text="{Binding Url}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Button Content="Run" Padding="12,6" Margin="0,0,8,0" Click="RunWebLink_Click" Tag="{Binding}" />
-                  <Button Content="Remove" Padding="10,6" Click="RemoveWebLink_Click" Tag="{Binding}" />
+                  <Button Content="{DynamicResource UiRun}" Padding="12,6" Margin="0,0,8,0" Click="RunWebLink_Click" Tag="{Binding}" />
+                  <Button Content="{DynamicResource UiRemove}" Padding="10,6" Click="RemoveWebLink_Click" Tag="{Binding}" />
                 </StackPanel>
               </Grid></DataTemplate></ListBox.ItemTemplate>
             </ListBox>
-              <StackPanel x:Name="WebEmptyHint" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="＋" Foreground="{StaticResource Accent}" FontSize="26" HorizontalAlignment="Center"/><TextBlock Text="Add webpage links to launch them in Chrome" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,8,0,0"/></StackPanel>
+              <StackPanel x:Name="WebEmptyHint" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="＋" Foreground="{StaticResource Accent}" FontSize="26" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource UiLinks}" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,8,0,0"/></StackPanel>
             </Grid>
           </Border>
         </Grid>
-        <DockPanel Grid.Row="4" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="WebStatusText" Text="Ready" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
+        <DockPanel Grid.Row="4" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="WebStatusText" Text="{DynamicResource UiReady}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
       </Grid>
     </TabItem>
-    <TabItem><TabItem.Header><Button Content="Microphone" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click" /></TabItem.Header>
+    <TabItem><TabItem.Header><Button Content="{DynamicResource UiMic}" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click" /></TabItem.Header>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <Grid x:Name="MicrophonePanel">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="20"/><RowDefinition Height="*"/><RowDefinition Height="20"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18">
           <StackPanel>
-            <TextBlock Text="MICROPHONE TOGGLE" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" />
-            <TextBlock Text="Mute your microphone with Scroll Lock" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,0" />
-            <TextBlock Text="Grawlix controls the default and communications microphones together. The Scroll Lock LED lights up when either is unmuted." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
+            <TextBlock Text="{DynamicResource UiToggle}" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" />
+            <TextBlock Text="{DynamicResource UiMicTitle}" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,0" />
+            <TextBlock Text="{DynamicResource UiMicHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
           </StackPanel>
         </Border>
         <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18">
-          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
             <Ellipse x:Name="MicStatusDot" Width="12" Height="12" Fill="{StaticResource TextMuted}" HorizontalAlignment="Center" />
-            <TextBlock x:Name="MicStatusText" Text="Checking microphone status…" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
-            <TextBlock Text="The shortcut works while Grawlix is in the system tray. Disabling it leaves the microphone unchanged." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,6,0,18" />
-            <TextBlock Text="Scroll Lock affects these default input devices:" Foreground="{StaticResource TextMuted}" FontSize="12" HorizontalAlignment="Center" Margin="0,0,0,5" />
-            <TextBlock x:Name="MicDeviceNamesText" Text="Checking microphone devices…" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="500" Margin="0,0,0,18" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-              <Button x:Name="EnableShortcutButton" Content="Enable shortcut" Click="EnableShortcut_Click" Margin="0,0,8,0" />
-              <Button x:Name="DisableShortcutButton" Content="Disable shortcut" Click="DisableShortcut_Click" Margin="0,0,8,0" />
-              <Button x:Name="ToggleMuteButton" Content="Mute" Click="ToggleMute_Click" Margin="0,0,8,0" />
-              <Button Content="Sound settings" Click="OpenSoundSettings_Click" />
-            </StackPanel>
+            <TextBlock x:Name="MicStatusText" Text="{DynamicResource UiChecking}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+            <TextBlock Text="{DynamicResource UiShortcutHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,6,0,10" />
+            <Grid Margin="0,0,0,8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="8"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <TextBlock Text="{DynamicResource UiAudioOutput}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <ComboBox Grid.Column="1" x:Name="AudioOutput" AutomationProperties.Name="{DynamicResource UiAudioOutput}"
+                          ItemTemplate="{StaticResource AudioDeviceTemplate}" SelectedValuePath="Id"
+                          SelectionChanged="AudioSelectionChanged" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"/>
+              <TextBlock Grid.Row="2" Text="{DynamicResource UiAudioInput}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="AudioInput" AutomationProperties.Name="{DynamicResource UiAudioInput}"
+                          ItemTemplate="{StaticResource AudioDeviceTemplate}" SelectedValuePath="Id"
+                          SelectionChanged="AudioSelectionChanged" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"/>
+            </Grid>
+            <TextBlock Text="{DynamicResource UiDefaultAudio}" Foreground="{StaticResource TextMuted}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
+            <CheckBox x:Name="AutoHeadphones" Content="{DynamicResource UiAutoHeadphones}" Click="AutoHeadphones_Click" HorizontalAlignment="Center" Margin="0,10"/>
+            <TextBlock x:Name="AudioSelectionError" Foreground="#FFAC95" TextWrapping="Wrap" TextAlignment="Center"/>
+            <TextBlock x:Name="MicDeviceNamesText" Text="{DynamicResource UiDevices}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="500" Margin="0,0,0,18" />
+            <WrapPanel HorizontalAlignment="Center">
+              <Button x:Name="EnableShortcutButton" Content="{DynamicResource UiEnable}" Click="EnableShortcut_Click" Margin="0,0,8,0" />
+              <Button x:Name="DisableShortcutButton" Content="{DynamicResource UiDisable}" Click="DisableShortcut_Click" Margin="0,0,8,0" />
+              <Button x:Name="ToggleMuteButton" Content="{DynamicResource UiMute}" Click="ToggleMute_Click" Margin="0,0,8,0" />
+              <Button Content="{DynamicResource UiSound}" Click="OpenSoundSettings_Click" />
+            </WrapPanel>
           </StackPanel>
         </Border>
-        <DockPanel Grid.Row="4" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="MicStatusDetailText" TextWrapping="Wrap" Text="Microphone shortcut disabled." Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
+        <DockPanel Grid.Row="4" VerticalAlignment="Center"><Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="MicStatusDetailText" TextWrapping="Wrap" Text="{DynamicResource UiDisabled}" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/></DockPanel>
       </Grid>
+      </ScrollViewer>
     </TabItem>
-    <TabItem ToolTip="Settings" AutomationProperties.Name="Settings">
-      <TabItem.Header><Button Style="{StaticResource TabHeaderButtonStyle}" ToolTip="Settings" Click="TabHeaderButton_Click"><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" /></Button></TabItem.Header>
+    <TabItem>
+      <TabItem.Header><Button Content="Text Expander" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click"/></TabItem.Header>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="16">
+            <StackPanel x:Name="ExpansionSettings">
+              <WrapPanel>
+                <CheckBox x:Name="ExpansionEnabled" Content="{DynamicResource UiExpandEnable}" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                <CheckBox x:Name="AfterSpace" Content="{DynamicResource UiAfterSpace}" VerticalAlignment="Center"/>
+              </WrapPanel>
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                  <TextBlock Text="{DynamicResource UiPrefix}" Margin="0,0,0,4"/>
+                  <TextBox x:Name="ExpansionPrefix" Width="80" MaxLength="4" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                  <TextBlock Text="{DynamicResource UiExclude}" Margin="0,0,0,4"/>
+                  <TextBox x:Name="ExpansionExclusions" ToolTip="notepad.exe, chrome.exe"/>
+                </StackPanel>
+                <Button Grid.Column="2" Content="{DynamicResource UiApply}" Click="ApplyExpansionSettings" VerticalAlignment="Bottom"/>
+              </Grid>
+              <TextBlock Text="{DynamicResource UiExpandHint}" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,9,0,0"/>
+            </StackPanel>
+          </Border>
+          <Grid Margin="0,14,0,0" x:Name="SnippetEditor">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <Button x:Name="DeleteFolderButton" DockPanel.Dock="Right" Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" Padding="7" Click="DeleteFolder" ToolTip="{DynamicResource UiDeleteFolder}" AutomationProperties.Name="{DynamicResource UiDeleteFolder}"/>
+                <Button x:Name="RenameFolderButton" DockPanel.Dock="Right" Content="&#xE70F;" FontFamily="Segoe MDL2 Assets" Padding="7" Margin="4,0" Click="RenameFolder" ToolTip="{DynamicResource UiRenameFolder}" AutomationProperties.Name="{DynamicResource UiRenameFolder}"/>
+                <Button Content="{DynamicResource UiNewFolder}" Padding="4,7" Click="NewFolder"/>
+              </DockPanel>
+              <ComboBox DockPanel.Dock="Top" x:Name="FolderFilter" Margin="0,0,0,8" SelectionChanged="FilterSnippets" AutomationProperties.Name="{DynamicResource UiFolder}">
+                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Foreground="White"/></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button DockPanel.Dock="Top" Content="{DynamicResource UiNewSnippet}" Click="NewSnippet" Margin="0,0,0,8"/>
+              <ListBox x:Name="SnippetList" SelectionChanged="SelectSnippet" Height="235" VerticalAlignment="Top"
+                       Background="{StaticResource Panel}" Foreground="{StaticResource TextMain}" BorderBrush="{StaticResource Stroke}"
+                       HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="4,1">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Item.Folder}" ToolTip="{Binding Item.Folder}"
+                                 MaxWidth="68" FontSize="11" Opacity="0.75" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}" Margin="0,0,6,0" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="{DynamicResource UiFolder}" Margin="0,0,0,4"/>
+              <ComboBox x:Name="SnippetFolder" Margin="0,0,0,10" AutomationProperties.Name="{DynamicResource UiFolder}">
+                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Foreground="White"/></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="{DynamicResource UiSnippetName}" Margin="0,0,0,4"/>
+              <DockPanel>
+                <TextBlock x:Name="PrefixPreview" FontSize="16" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="SnippetKey" MaxLength="40"/>
+              </DockPanel>
+              <TextBlock Text="{DynamicResource UiReplacement}" Margin="0,10,0,4"/>
+              <TextBox x:Name="SnippetText" Height="116" MaxLength="4096" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+              <TextBlock Text="{DynamicResource UiVariables}" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,6,0,10" TextWrapping="Wrap"/>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{DynamicResource UiSaveSnippet}" Background="#3977D5" BorderBrush="#3977D5" Click="SaveSnippet"/>
+                <Button x:Name="DeleteSnippetButton" Content="{DynamicResource UiRemove}" HorizontalAlignment="Left" Click="DeleteSnippet"/>
+              </DockPanel>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="ExpansionStatus" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}"/>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+    <TabItem ToolTip="{DynamicResource UiSettings}" AutomationProperties.Name="{DynamicResource UiSettings}">
+      <TabItem.Header><Button Style="{StaticResource TabHeaderButtonStyle}" ToolTip="{DynamicResource UiSettings}" Click="TabHeaderButton_Click"><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" /></Button></TabItem.Header>
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="20"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <StackPanel>
-          <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" />
-          <TextBlock Text="Choose what starts when you sign in to Windows." Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0" />
+          <DockPanel Margin="0,0,0,8">
+            <ComboBox x:Name="LanguageCombo" DockPanel.Dock="Right" Width="150" HorizontalAlignment="Right" SelectionChanged="LanguageChanged"
+                      Foreground="White" xmlns:sys="clr-namespace:System;assembly=mscorlib">
+              <ComboBox.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding}" Foreground="White"/></DataTemplate>
+              </ComboBox.ItemTemplate>
+              <sys:String>English</sys:String>
+              <sys:String>Slovenčina</sys:String>
+            </ComboBox>
+            <Label Content="{DynamicResource UiLanguage}" Target="{Binding ElementName=LanguageCombo}" Foreground="{StaticResource TextMain}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+          </DockPanel>
+          <TextBlock Text="{DynamicResource UiSettings}" FontSize="20" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource UiStartupHint}" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,4,0,0" />
         </StackPanel>
         <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18" VerticalAlignment="Top">
           <StackPanel>
-            <CheckBox x:Name="StartWithWindowsCheckBox" Content="Start automatically on Windows boot" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
-            <CheckBox x:Name="FastStartupCheckBox" Content="Start sooner at sign-in using Task Scheduler" Margin="24,6,0,12"
+            <CheckBox x:Name="StartWithWindowsCheckBox" Content="{DynamicResource UiStartup}" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
+            <CheckBox x:Name="FastStartupCheckBox" Content="{DynamicResource UiFast}" Margin="24,6,0,12"
                       IsEnabled="{Binding IsChecked, ElementName=StartWithWindowsCheckBox}"
                       Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
-            <CheckBox x:Name="StartMicrophoneToggleCheckBox" Content="Enable Scroll Lock microphone shortcut on startup" Checked="StartMicrophoneToggle_Changed" Unchecked="StartMicrophoneToggle_Changed" />
-            <TextBlock Text="This setting takes effect the next time Grawlix Utility opens." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
-            <CheckBox x:Name="MinimizeToTrayCheckBox" Content="Minimize to tray on exit" Margin="0,12,0,0" Checked="MinimizeToTray_Changed" Unchecked="MinimizeToTray_Changed" />
-            <TextBlock Text="Closing the window keeps Grawlix Utility running in the system tray." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
+            <CheckBox x:Name="StartMicrophoneToggleCheckBox" Content="{DynamicResource UiAutoMic}" Checked="StartMicrophoneToggle_Changed" Unchecked="StartMicrophoneToggle_Changed" />
+            <TextBlock Text="{DynamicResource UiNextStart}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
+            <CheckBox x:Name="MinimizeToTrayCheckBox" Content="{DynamicResource UiTray}" Margin="0,12,0,0" Checked="MinimizeToTray_Changed" Unchecked="MinimizeToTray_Changed" />
+            <TextBlock Text="{DynamicResource UiTrayHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="24,6,0,0" />
             <TextBlock x:Name="StartupSettingsStatus" Text="" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="24,10,0,0" />
           </StackPanel>
         </Border>

@@ -2,6 +2,18 @@
 
 Grawlix Utility is a Windows desktop app for saving and restoring window layouts, opening webpages as Chrome app windows, and controlling microphone mute with a global Scroll Lock shortcut.
 
+## Text Expander
+
+1. Open **Text Expander**, check **Enable Text Expander** and click **Apply**.
+2. Enter `email` as the shortcut name and your email address as the replacement. Click **Save shortcut**.
+3. Type `%email` in another app. Grawlix skips its own windows so you can edit shortcuts.
+
+Use **New folder** to organize shortcuts. Filter the list on the left or choose **All shortcuts**. To move a shortcut, select it, choose a **Folder** on the right and click **Save shortcut**. Removing a folder moves its shortcuts to **Unfiled**. All folders remain active regardless of the filter.
+
+Shortcuts are case-sensitive. Use **Expand only after Space** if one shortcut starts with another. The space triggers the replacement and is consumed. Change the prefix or enter comma-separated process names such as `notepad.exe, chrome.exe` under excluded apps, then click **Apply**. Use `{date}` and `{time}` for the current local date and time.
+
+The feature is off by default. It runs locally and uses simulated keyboard input without modifying the clipboard. Some applications, elevated windows and nonstandard editors may ignore this input or handle line breaks differently. Snippets are stored as plain text in the local settings and backup. Avoid passwords and other secrets. Detection of password fields is limited to standard Windows edit controls.
+
 ## Requirements
 
 - Windows 10 or Windows 11
@@ -67,6 +79,8 @@ On first launch, settings from `%LOCALAPPDATA%\PersistentWindows\profiles.json` 
 
 Settings are written atomically. After a replacement, the previous version is kept in `profiles.json.bak`. If the primary file cannot be read, Grawlix tries the backup and preserves the damaged file on the next save. If neither copy is usable, saving is disabled for that session. Restore a valid file and restart the app.
 
+If the settings file changes outside Grawlix, the next conflicting save is refused. Restart Grawlix to load the external changes. Close the app before manually editing or replacing its settings.
+
 Saving a layout keeps the previous positions of applications with no matching windows. Restore uses a snapshot of the selected profile. Close all requires a nonempty profile with accessible application files. It still requests closure of other visible windows, so save your work first.
 
 Restores launch up to four entries concurrently and share a 12-second window detection timeout after launch. When several shortcuts share an executable, matching uses window titles and the number of saved windows. Indistinguishable windows can be assigned in desktop enumeration order.
@@ -77,7 +91,14 @@ Web metadata is refreshed on access after seven days. Title extraction reads up 
 
 ## Regression checks
 
-Run `dotnet run --project Tests/GrawlixUtility.Tests.csproj` on Windows. Append `-- --audio` to check Core Audio notification registration and read the default input mute states without changing them. The checks use temporary profiles and do not close or reposition desktop windows.
+Run `dotnet run --project Tests/GrawlixUtility.Tests.csproj` on Windows. The checks use temporary profiles and do not close or reposition desktop windows.
+
+Append `--` followed by any of these flags.
+
+- `--devices` checks the audio selectors against the current Windows defaults.
+- `--audio` checks Core Audio notifications and reads microphone states without changing them.
+- `--expander-smoke` registers, updates and disposes the Text Expander hooks with an empty shortcut list.
+- `--allocations` reports managed bytes allocated on the calling thread per operation, averaged over 50 iterations after five warmups. It uses a 4 KiB in-memory icon, 100 synthetic window matches and an unchanged settings file with 250 shortcuts. Compare runs with the same build configuration and runtime.
 
 ## Build
 

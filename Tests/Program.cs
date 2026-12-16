@@ -1,6 +1,7 @@
 using System.IO;
 using GrawlixUtility;
 using static GrawlixUtility.WindowManager;
+using Role = GrawlixUtility.AudioDeviceNames.AudioDeviceRole;
 
 static void Check(bool ok, string description)
 {
@@ -8,18 +9,131 @@ static void Check(bool ok, string description)
     Console.WriteLine($"PASS {description}");
 }
 
+var languageTest = new Thread(() =>
+{
+    var app = new App();
+    app.InitializeComponent();
+    Ui.Apply(false);
+    var label = new System.Windows.Controls.TextBlock();
+    var window = new System.Windows.Window { Content = label };
+    label.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "UiSettings");
+    Check(label.Text == "Settings", "English settings label");
+    Ui.Apply(true);
+    Check(label.Text == "Nastavenia", "Existing control switches to Slovak");
+    Ui.Apply(false);
+    Check(label.Text == "Settings", "Existing control switches back to English");
+    if (args.Contains("--devices"))
+    {
+        foreach (var flow in new[] { AudioDeviceNames.DataFlow.Capture, AudioDeviceNames.DataFlow.Render })
+        {
+            var (devices, selected) = AudioDeviceNames.GetDevices(flow);
+            var combo = new System.Windows.Controls.ComboBox
+            {
+                ItemTemplate = (System.Windows.DataTemplate)app.Resources["AudioDeviceTemplate"],
+                SelectedValuePath = "Id", ItemsSource = devices, SelectedValue = selected
+            };
+            window.Content = combo;
+            combo.Measure(new System.Windows.Size(260, 40));
+            combo.Arrange(new System.Windows.Rect(0, 0, 260, 40));
+            combo.UpdateLayout();
+            Check(selected == null || combo.SelectedItem is AudioDeviceInfo device &&
+                FindLabel(combo)?.Text == device.Name, $"{flow}: displayed default among {devices.Count} devices");
+        }
+    }
+    window.Close();
+    app.Shutdown();
+});
+static System.Windows.Controls.TextBlock? FindLabel(System.Windows.DependencyObject parent)
+{
+    if (parent is System.Windows.Controls.TextBlock text) return text;
+    for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        if (FindLabel(System.Windows.Media.VisualTreeHelper.GetChild(parent, i)) is { } child) return child;
+    return null;
+}
+languageTest.SetApartmentState(ApartmentState.STA);
+languageTest.Start();
+languageTest.Join();
+
+static (int Erase, string Text)? TypeShortcut(ExpansionRules rules, string keys)
+{
+    foreach (var key in keys)
+        if (rules.Feed(key, new DateTime(2026, 12, 16, 8, 5, 0)) is { } result) return result;
+    return null;
+}
+
+var expansion = new ExpansionOptions
+{
+    Enabled = true, Exclusions = "example.exe, Editor",
+    Snippets = [new("email", "test@example.com"), new("sign", "Ďakujem\r\n{date} {time}")]
+};
+var rules = new ExpansionRules(expansion);
+var oldSnippet = System.Text.Json.JsonSerializer.Deserialize<Snippet>("""{"Key":"old","Text":"Legacy"}""");
+Check(oldSnippet?.Folder == "", "Legacy snippets are unfiled");
+var grouped = expansion.ChangeFolder(null, "Work").ChangeFolder(null, "Private");
+grouped.Snippets[1] = grouped.Snippets[1] with { Folder = "Work" };
+Check(grouped.InFolder("Work").Single().Key == "sign" && grouped.InFolder("").Single().Key == "email" &&
+    grouped.InFolder(null).Count() == 2, "Filter snippets by folder or show all");
+var renamed = grouped.ChangeFolder("Work", "Office");
+Check(renamed.InFolder("Office").Single().Key == "sign" && !renamed.Folders.Contains("Work"),
+    "Rename folder with its shortcuts");
+var removed = renamed.ChangeFolder("Office", null);
+Check(removed.InFolder("").Count() == 2 && removed.Folders.Single() == "Private", "Delete folder without deleting snippets");
+Check(TypeShortcut(new ExpansionRules(grouped), "%sign") != null, "Folder membership does not limit shortcut matching");
+bool duplicateFolder = false;
+try { grouped.ChangeFolder(null, "WORK"); } catch (ArgumentException) { duplicateFolder = true; }
+Check(duplicateFolder, "Reject duplicate folder names");
+if (args.Contains("--expander-smoke"))
+{
+    // No snippets in this smoke test, so no simulated keystrokes can be sent.
+    using (var hook = new ExpansionHook(new ExpansionRules(new ExpansionOptions())))
+        hook.UpdateRules(new ExpansionRules(new ExpansionOptions { Prefix = "::" }));
+    Check(true, "Register, update and dispose Text Expander hooks");
+}
+Check(TypeShortcut(rules, "email %other") == null && !rules.Pending, "Ignore ordinary text and unknown shortcuts");
+Check(TypeShortcut(rules, "%email") == (5, "test@example.com"), "Consume final letter and replace %email");
+Check(TypeShortcut(rules, "%sign") == (4, "Ďakujem\r16.12.2026 08:05"), "Multiline Unicode snippet with date and time");
+Check(rules.Excludes("EXAMPLE") && rules.Excludes("Editor.exe") && !rules.Excludes("Other"), "Process exclusions");
+TypeShortcut(rules, "%em");
+rules.Reset();
+Check(TypeShortcut(rules, "ail") == null, "Focus reset cancels partial shortcut");
+var overlap = expansion with { Prefix = "::", Snippets = [new("a", "short"), new("abc", "long")] };
+var spaced = new ExpansionRules(overlap with { AfterSpace = true });
+Check(TypeShortcut(spaced, "::abc") == null && TypeShortcut(spaced, " ") == (5, "long"), "Space mode and custom prefix");
+Check(TypeShortcut(spaced, "::a ") == (3, "short"), "Shorter shortcut after Space");
+foreach (var invalid in new[] { overlap, expansion with { Prefix = "" }, expansion with { Snippets = [new("a", "1"), new("a", "2")] } })
+{
+    bool rejected = false;
+    try { _ = new ExpansionRules(invalid); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Reject ambiguous or invalid shortcut settings");
+}
+var strokes = ExpansionHook.BuildInput(5, "Ď🙂");
+Check(strokes.Length == 16 && strokes[0].Data.Key.VirtualKey == 8 && strokes[10].Data.Key.ScanCode == 'Ď' &&
+    strokes[15].Data.Key.Flags == 6, "Backspace pairs followed by UTF-16 input pairs");
+
 var dir = Directory.CreateTempSubdirectory("GrawlixTests-");
 try
 {
     var store = new SettingsStore(dir.FullName);
     var file = Path.Combine(dir.FullName, "profiles.json");
     var data = store.Load();
+    Check(!data.Expander.Enabled && data.Expander.Snippets.Count == 0, "Text Expander is opt-in");
+    data.Expander = grouped;
+    Check(!data.UseSlovak, "English by default");
+    Check(data.AutoHeadphones, "Headphone switching enabled by default");
+    data.AutoHeadphones = false;
+    data.UseSlovak = true;
     Check(data.ScheduledStartupPath is null, "Scheduled startup is opt-in");
     data.StartAutomaticallyOnWindowsBoot = true;
     data.ScheduledStartupPath = @"C:\Program Files\GrawlixUtility.exe";
     data.Profiles[0].Name = "Work";
     data.Profiles[0].Applications.Add(new() { Path = @"C:\Editor.exe", Windows = [new() { X = 45 }] });
     store.Save(data);
+    var restoredOptions = store.Load().Expander;
+    Check(restoredOptions.Folders.SequenceEqual(grouped.Folders), "Empty and populated folders survive reload");
+    Check(restoredOptions.Enabled && restoredOptions.Snippets.SequenceEqual(grouped.Snippets) &&
+        restoredOptions.Exclusions == expansion.Exclusions, "Text Expander settings survive reload");
+    Check(store.Load().UseSlovak, "Slovak preference survives reload");
+    Check(!store.Load().AutoHeadphones, "Manual output preference survives reload");
     Check(store.Load().ScheduledStartupPath == data.ScheduledStartupPath, "Scheduled startup path survives reload");
     var snapshot = data.Profiles[0].Snapshot();
     data.Profiles[0].Applications[0].Windows[0].X = 0;
@@ -39,6 +153,38 @@ try
     var defaults = blocked.Load();
     try { blocked.Save(defaults); throw new Exception("Unsafe save"); }
     catch (InvalidOperationException) { Check(File.ReadAllText(file) == "{}", "Block destructive fallback"); }
+
+    File.WriteAllText(file, """{"Profiles":[{"Name":"Repaired"}]}""");
+    var repaired = blocked.Load();
+    Check(!blocked.SavingBlocked && blocked.Warning == null && repaired.Profiles[0].Name == "Repaired",
+        "Reload after repair clears read-only state");
+    var other = new SettingsStore(dir.FullName);
+    var external = other.Load();
+    external.Profiles[0].Name = "External";
+    other.Save(external);
+    repaired.Profiles[0].Name = "Local";
+    var savedBackup = File.ReadAllBytes(file + ".bak");
+    try { blocked.Save(repaired); throw new Exception("Overwrote concurrent edit"); }
+    catch (IOException)
+    {
+        Check(new SettingsStore(dir.FullName).Load().Profiles[0].Name == "External" &&
+            savedBackup.SequenceEqual(File.ReadAllBytes(file + ".bak")), "Conflicting save preserves external changes and backup");
+    }
+    File.WriteAllText(file, "{");
+    var pendingRecovery = new SettingsStore(dir.FullName);
+    var fromBackup = pendingRecovery.Load();
+    File.WriteAllText(file, """{"Profiles":[{"Name":"Fixed externally"}]}""");
+    try { pendingRecovery.Save(fromBackup); throw new Exception("Overwrote external repair"); }
+    catch (IOException) { Check(File.ReadAllText(file).Contains("Fixed externally"), "Recovery respects an external repair"); }
+    var afterRepair = pendingRecovery.Load();
+    pendingRecovery.Save(afterRepair);
+    pendingRecovery.Save(afterRepair);
+    Check(dir.GetFiles("*.damaged-*").Length == 1, "Reload clears pending recovery and unchanged saves keep backup history");
+    File.WriteAllText(file, """{"Profiles":[{"Name":"Práca"}]}""", System.Text.Encoding.Unicode);
+    Check(pendingRecovery.Load().Profiles.Single().Name == "Práca", "Retain legacy UTF-16 profile support");
+    File.Delete(file);
+    try { pendingRecovery.Save(afterRepair); throw new Exception("Recreated externally removed settings"); }
+    catch (IOException) { Check(!File.Exists(file), "Respect externally deleted settings"); }
 }
 finally { dir.Delete(true); }
 
@@ -47,8 +193,55 @@ var a = new Target(new() { Path = @"C:\Work.lnk" }, [path]);
 var b = new Target(new() { Path = @"C:\Home.lnk" }, [path]);
 List<FoundWindow> windows = [new(1, path, "Editor"), new(2, path, "Work")];
 var assigned = Assign([a,b], windows, true);
+if (args.Contains("--allocations"))
+{
+    static void Measure(string name, Action operation)
+    {
+        for (int i = 0; i < 5; i++) operation();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 50; i++) operation();
+        Console.WriteLine($"{name}: {(GC.GetAllocatedBytesForCurrentThread() - start) / 50} bytes/op");
+    }
+
+    var icons = new byte[4096];
+    Measure("4 KiB icon read", () =>
+    {
+        using var stream = new MemoryStream(icons);
+        WebMetadata.ReadLimitedAsync(stream, 512 * 1024, false, default).GetAwaiter().GetResult();
+    });
+    var targets = Enumerable.Range(0, 100).Select(i =>
+        new Target(new() { Path = $@"C:\App{i}.exe" }, [$@"C:\App{i}.exe"])).ToList();
+    var desktop = targets.Select((t, i) => new FoundWindow(i + 1, t.App.Path, "Document")).ToList();
+    Measure("100 distinct window matches", () => Assign(targets, desktop, false));
+    var scratch = Directory.CreateTempSubdirectory("GrawlixSaveBench-");
+    try
+    {
+        var storage = new SettingsStore(scratch.FullName);
+        var sample = storage.Load();
+        sample.Expander = new ExpansionOptions
+        {
+            Snippets = Enumerable.Range(0, 250).Select(i => new Snippet($"key{i}", new string('a', 256))).ToList()
+        };
+        storage.Save(sample);
+        Measure("Unchanged save with 250 snippets", () => storage.Save(sample));
+    }
+    finally { scratch.Delete(true); }
+}
 Check(assigned[a].Single().Handle == 2 && assigned[b].Single().Handle == 1, "Unique shortcut ownership");
 Check(Assign([a], windows, false)[a].Count == 2, "Include untitled matches");
+Check(Assign([a], windows, false)[a].Select(w => w.Handle).SequenceEqual(new IntPtr[] { 2, 1 }),
+    "Single-owner matching keeps title-first placement order");
+var unrelated = new FoundWindow(3, @"D:\Unrelated.exe", "Work");
+Check(Assign([a], [unrelated], false)[a].Count == 0, "Title alone cannot claim an unrelated application");
+var fallback = Assign([a,b], [new(1, "EDITOR.exe", "Home"), new(2, path.ToLowerInvariant(), "Work")], false);
+Check(fallback[a].Single().Handle == 2 && fallback[b].Single().Handle == 1, "Preserve case-insensitive paths and filename fallback");
+var sameName = new Target(new() { Path = @"D:\Editor.exe" }, [@"D:\Editor.exe"]);
+var exact = Assign([a, sameName], [new(1, path, "Editor")], true);
+Check(exact[a].Count == 1 && exact[sameName].Count == 0, "Absolute paths disambiguate same-name programs");
+Check(MainWindow.IsSupportedApplication(@"C:\Apps\Tool.EXE") && !MainWindow.IsSupportedApplication("Tool.exe") &&
+    !MainWindow.IsSupportedApplication(@"C:\Apps\Other.url"), "Require absolute supported application paths");
+Check(WebAppEntry.IsWebAddress("https://example.org/a") && !WebAppEntry.IsWebAddress("file:///C:/test.txt") &&
+    !WebAppEntry.IsWebAddress("example.org"), "Reject non-web persisted links");
 var area = new System.Drawing.Rectangle(0,0,1920,1080);
 var saved = new WindowRect { X = -1200, Width = 900, Height = 400 };
 Check(Fit(saved, [area]).X == 0, "Recover missing monitor");
@@ -57,7 +250,51 @@ var message = "";
 await RestoreAsync(new(), text => message = text);
 Check(message.Contains("Add"), "Empty restore returns immediately");
 Check(WebMetadata.ParseTitle("<TITLE> One &amp;\nTwo </TITLE>") == "One & Two", "HTML title");
+var cacheDir = Directory.CreateTempSubdirectory("GrawlixCache-");
+try
+{
+    var file = Path.Combine(cacheDir.FullName, "entry");
+    var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    int downloads = 0;
+    async Task<(byte[] Bytes, string Value)?> Fetch()
+    {
+        Interlocked.Increment(ref downloads);
+        await gate.Task;
+        return ("page"u8.ToArray(), "page");
+    }
+    Task<string?> ReadPage() => WebMetadata.CachedAsync<string>(file, 128, System.Text.Encoding.UTF8.GetString, Fetch);
+    var reads = Enumerable.Range(0, 4).Select(_ => ReadPage()).ToArray();
+    gate.SetResult();
+    var pages = await Task.WhenAll(reads);
+    Check(pages.All(p => p == "page") && downloads == 1, $"Concurrent cache requests share one download (actual {downloads})");
+    File.Delete(file);
+    Check(await ReadPage() == "page" && downloads == 2, "Completed downloads are released for later retries");
+    File.WriteAllBytes(file, []);
+    Check(await ReadPage() == "page" && downloads == 3, "Ignore a truncated empty cache file");
+    File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-10));
+    var stale = await WebMetadata.CachedAsync<string>(file, 128, System.Text.Encoding.UTF8.GetString,
+        () => throw new IOException("Synthetic offline failure"));
+    Check(stale == "page" && File.ReadAllText(file) == "page", "Failed refresh preserves usable stale metadata");
+    Check(await ReadPage() == "page" && downloads == 4 && cacheDir.GetFiles().Length == 1,
+        "Failed downloads can retry without leftover temporary files");
+}
+finally { cacheDir.Delete(true); }
 Check((await WebMetadata.ReadLimitedAsync(new MemoryStream(new byte[10]), 5, true, default)).Length == 5, "Limit HTML prefix");
+var exactBytes = new byte[] { 1, 2, 3, 4, 5 };
+Check((await WebMetadata.ReadLimitedAsync(new MemoryStream(exactBytes), 5, false, default)).SequenceEqual(exactBytes),
+    "Accept icons exactly at the byte limit");
+Check((await WebMetadata.ReadLimitedAsync(new MemoryStream([42]), 5, false, default)).SequenceEqual(new byte[] { 42 }),
+    "Short reads do not expose pooled bytes");
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    try
+    {
+        await WebMetadata.ReadLimitedAsync(new MemoryStream(exactBytes), 5, true, cancelled.Token);
+        throw new Exception("Cancelled download completed");
+    }
+    catch (OperationCanceledException) { Check(true, "Respect cancelled metadata reads"); }
+}
 try
 {
     await WebMetadata.ReadLimitedAsync(new MemoryStream(new byte[10]), 5, false, default);
@@ -66,6 +303,9 @@ try
 catch (InvalidDataException) { Check(true, "Reject oversized icon"); }
 
 var script = new Target(new() { Path = @"C:\StartEditor.cmd" }, [path]);
+var repeated = new Target(new() { Path = @"C:\Pair.cmd" }, [path, path]);
+Check(Assign([repeated], [..windows, new(3, path, "")], true)[repeated].Count == 2,
+    "Repeated script paths preserve launch capacity");
 Check(Assign([script], windows, false, [1])[script].Single().Handle == 2, "Script ignores unrelated existing windows");
 Check(MainWindow.TryNormalizeWebUrl("EXAMPLE.org/Case", out var upper) &&
       MainWindow.TryNormalizeWebUrl("example.org/case", out var lower) &&
@@ -80,6 +320,16 @@ Check(ScrollLockShortcut.PressedOnce(ref held, true) &&
       !ScrollLockShortcut.PressedOnce(ref held, true) &&
       !ScrollLockShortcut.PressedOnce(ref held, false) &&
       ScrollLockShortcut.PressedOnce(ref held, true), "One toggle per Scroll Lock press");
+
+var outputs = new Dictionary<Role, string?> { [Role.Multimedia] = "speakers", [Role.Console] = null, [Role.Communications] = "headset" };
+Check(AudioDeviceNames.OutputChanges([], outputs).Count == 0, "No available headphones leaves output unchanged");
+var changes = AudioDeviceNames.OutputChanges(["usb", "HEADSET"], outputs);
+Check(changes.Count == 2 && changes[Role.Multimedia] == "headset" && changes[Role.Console] == "headset",
+    "Prefer already selected headset and leave its role unchanged");
+Check(AudioDeviceNames.OutputChanges(["usb"], outputs).Values.SequenceEqual(["usb", "usb", "usb"]),
+    "Switch speakers and missing outputs to active headphones");
+outputs[Role.Multimedia] = outputs[Role.Console] = "usb";
+Check(AudioDeviceNames.OutputChanges(["usb", "headset"], outputs).Count == 0, "Keep existing headphone defaults");
 
 var first = new FakeInput { Muted = true };
 var second = new FakeInput();
@@ -127,6 +377,15 @@ try
     throw new Exception("Stale Unmute accepted");
 }
 catch (InvalidOperationException) { Check(replacement.Muted, "Block stale Unmute on a replacement input"); }
+try
+{
+    AudioDeviceNames.Request.Create([replacement], displayed: [alreadyMuted.Id]).Apply([replacement]);
+    throw new Exception("Stale keyboard toggle accepted");
+}
+catch (InvalidOperationException) { Check(replacement.Muted, "Block Scroll Lock unmute on a replacement input"); }
+var changedActive = new FakeInput { Muted = false };
+AudioDeviceNames.Request.Create([changedActive], displayed: [alreadyMuted.Id]).Apply([changedActive]);
+Check(changedActive.Muted, "Scroll Lock can still mute a replacement input");
 var alternate = new FakeInput { Muted = true };
 var pair = AudioDeviceNames.Request.Create([alreadyMuted, alternate]);
 pair.Apply([alternate, alreadyMuted]);

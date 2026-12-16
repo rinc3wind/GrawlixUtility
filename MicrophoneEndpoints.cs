@@ -140,35 +140,36 @@ public static partial class AudioDeviceNames
     {
         public static Request Create(IReadOnlyList<IInput> inputs, bool? desiredMute = null, HashSet<string>? displayed = null)
         {
-            if (inputs.Count == 0) throw new InvalidOperationException("No default microphone is connected.");
+            if (inputs.Count == 0) throw new InvalidOperationException(Ui.Text("No default microphone is connected.", "Nie je pripojený predvolený mikrofón."));
             var ids = inputs.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (desiredMute == false && displayed is not null && !displayed.SetEquals(ids))
-                throw new InvalidOperationException("The selected input changed. Check the microphone before unmuting.");
-            return new(desiredMute ?? (ReadState(inputs) != MicState.Muted), ids);
+            bool mute = desiredMute ?? (ReadState(inputs) != MicState.Muted);
+            if (!mute && displayed is not null && !displayed.SetEquals(ids))
+                throw new InvalidOperationException(Ui.Text("The selected input changed. Check the microphone before unmuting.", "Vybraný vstup sa zmenil. Pred zrušením stlmenia skontrolujte mikrofón."));
+            return new(mute, ids);
         }
 
         public void Apply(IReadOnlyList<IInput> inputs)
         {
             if (!Ids.SetEquals(inputs.Select(d => d.Id)))
-                throw new InvalidOperationException("Default microphone changed before the request.");
+                throw new InvalidOperationException(Ui.Text("Default microphone changed before the request.", "Predvolený mikrofón sa pred požiadavkou zmenil."));
             List<Exception> failures = [];
             foreach (var device in inputs)
             {
                 try { device.Muted = Mute; }
                 catch (Exception ex) { failures.Add(ex); }
             }
-            if (failures.Count > 0) throw new AggregateException("Some microphones could not be changed.", failures);
+            if (failures.Count > 0) throw new AggregateException(Ui.Text("Some microphones could not be changed.", "Stav niektorých mikrofónov sa nepodarilo zmeniť."), failures);
         }
 
         public string? Verify(IReadOnlyList<IInput> inputs)
         {
             if (!Ids.SetEquals(inputs.Select(d => d.Id)))
-                return "The default microphone changed. Check the selected input before toggling again.";
+                return Ui.Text("The default microphone changed. Check the selected input before toggling again.", "Predvolený mikrofón sa zmenil. Pred ďalším prepnutím skontrolujte vybraný vstup.");
             if (ReadState(inputs) != (Mute ? MicState.Muted : MicState.Active))
-                return Mute ? "Mute not confirmed. A microphone may still be live." :
-                    "Unmute did not hold. Check the microphone switch and other audio apps.";
+                return Mute ? Ui.Text("Mute not confirmed. A microphone may still be live.", "Stlmenie sa nepotvrdilo. Mikrofón môže byť stále zapnutý.") :
+                    Ui.Text("Unmute did not hold. Check the microphone switch and other audio apps.", "Mikrofón sa znova stlmil. Skontrolujte prepínač mikrofónu a ostatné zvukové aplikácie.");
             if (!Mute && inputs.Any(d => d.Level == 0))
-                return "Windows reports unmuted, but a default input level is zero. Check Sound settings.";
+                return Ui.Text("Windows reports unmuted, but a default input level is zero. Check Sound settings.", "Windows hlási zapnutý mikrofón, ale úroveň predvoleného vstupu je nulová. Skontrolujte nastavenia zvuku.");
             return null;
         }
     }
