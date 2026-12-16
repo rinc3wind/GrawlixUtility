@@ -193,6 +193,8 @@ public partial class MainWindow : Window
         }
 
         _closing = true;
+        _quickRegistration?.Dispose();
+        _picker?.Close();
         _selectionSave.Stop();
         _expansionHook?.Dispose();
         _micHealth.Stop();

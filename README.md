@@ -14,6 +14,14 @@ Shortcuts are case-sensitive. Use **Expand only after Space** if one shortcut st
 
 The feature is off by default. It runs locally and uses simulated keyboard input without modifying the clipboard. Some applications, elevated windows and nonstandard editors may ignore this input or handle line breaks differently. Snippets are stored as plain text in the local settings and backup. Avoid passwords and other secrets. Detection of password fields is limited to standard Windows edit controls.
 
+### Quick Insert
+
+On the **Text Expander** tab, check **Enable Quick Insert**, choose a hotkey and click **Apply**. Quick Insert is off by default and works independently of automatic expansion. If the hotkey is unavailable, choose another combination. A registered shortcut takes precedence over application shortcuts such as IDE completion.
+
+In another app, focus an editor and press **Ctrl + Space** (the default). Search shortcut names, folders or replacement text, including partial matches. Use **↑ / ↓** to select a result and **Enter**, **Tab** or a click to insert it. **Esc** returns to the editor without inserting. Clicking elsewhere dismisses the picker. Recent selections appear first for the current session.
+
+The picker uses the Windows caret when available and otherwise opens near the mouse. It respects the excluded apps list and skips standard password edit controls. Custom editors may not expose password fields or individual caret positions. Windows can prevent insertion into elevated applications. Quick Insert uses the same simulated Unicode input as automatic expansion and leaves the clipboard unchanged.
+
 ## Requirements
 
 - Windows 10 or Windows 11
@@ -98,6 +106,8 @@ Append `--` followed by any of these flags.
 - `--devices` checks the audio selectors against the current Windows defaults.
 - `--audio` checks Core Audio notifications and reads microphone states without changing them.
 - `--expander-smoke` registers, updates and disposes the Text Expander hooks with an empty shortcut list.
+- `--quick-insert` briefly registers Ctrl + Space in hidden test windows to verify conflict handling and release. Run it when this hotkey is free.
+- Run `--quick-editor` separately to open a disposable WPF editor and check search, focus restoration and Unicode insertion. Leave the test windows focused until they close.
 - `--allocations` reports managed bytes allocated on the calling thread per operation, averaged over 50 iterations after five warmups. It uses a 4 KiB in-memory icon, 100 synthetic window matches and an unchanged settings file with 250 shortcuts. Compare runs with the same build configuration and runtime.
 
 ## Build

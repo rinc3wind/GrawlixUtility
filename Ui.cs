@@ -11,12 +11,19 @@ internal static class Ui
         Slovak = slovak;
         var resources = System.Windows.Application.Current.Resources;
         resources["UiExpandEnable"] = Text("Enable Text Expander", "Zapnúť Text Expander");
+        resources["UiQuickEnable"] = Text("Enable Quick Insert", "Zapnúť rýchle vkladanie");
+        resources["UiQuickHotkey"] = Text("Quick Insert hotkey", "Klávesová skratka na rýchle vkladanie");
+        resources["UiQuickTitle"] = Text("Quick Insert", "Rýchle vkladanie");
+        resources["UiQuickSearch"] = Text("Search shortcuts, text or folders", "Hľadať skratky, text alebo priečinky");
+        resources["UiQuickEmpty"] = Text("No shortcuts match your search.", "Žiadne skratky nezodpovedajú hľadaniu.");
+        resources["UiQuickAdd"] = Text("Add shortcuts in Grawlix → Text Expander.", "Pridajte skratky v Grawlix → Text Expander.");
+        resources["UiQuickKeys"] = Text("↑ ↓  Navigate      Enter / Tab  Insert      Esc  Close", "↑ ↓  Výber      Enter / Tab  Vložiť      Esc  Zavrieť");
         resources["UiAfterSpace"] = Text("Expand only after Space", "Rozbaliť až po medzere");
         resources["UiPrefix"] = Text("Prefix", "Predpona");
         resources["UiExclude"] = Text("Excluded apps (e.g. notepad.exe, chrome.exe)", "Vynechané aplikácie (napr. notepad.exe, chrome.exe)");
         resources["UiApply"] = Text("Apply", "Použiť");
-        resources["UiExpandHint"] = Text("Works outside Grawlix. Snippets are saved locally as plain text. Do not store passwords.",
-            "Funguje mimo aplikácie Grawlix. Skratky sa ukladajú lokálne ako obyčajný text. Neukladajte sem heslá.");
+        resources["UiExpandHint"] = Text("Quick Insert searches saved shortcuts outside Grawlix, even when automatic expansion is off. Snippets are saved locally as plain text. Do not store passwords.",
+            "Rýchle vkladanie vyhľadá skratky mimo Grawlixu aj pri vypnutom automatickom rozbaľovaní. Skratky sa ukladajú lokálne ako obyčajný text. Neukladajte sem heslá.");
         resources["UiNewSnippet"] = Text("＋ New shortcut", "＋ Nová skratka");
         resources["UiFolder"] = Text("Folder", "Priečinok");
         resources["UiNewFolder"] = Text("New folder", "Nový priečinok");

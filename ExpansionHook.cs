@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using static GrawlixUtility.KeyboardNative;
@@ -130,15 +129,7 @@ internal sealed class ExpansionHook : IDisposable
         if (count != 1 || char.IsControl(c)) { _rules.Reset(); return false; }
         var result = _rules.Feed(c, DateTime.Now);
         if (result == null) return false;
-        if (_rules.HasExclusions)
-        {
-            using var process = Process.GetProcessById((int)pid);
-            if (_rules.Excludes(process.ProcessName)) return false;
-        }
-        var className = new System.Text.StringBuilder(128);
-        GetClassName(_focus, className, className.Capacity);
-        if (className.ToString().Contains("Edit", StringComparison.OrdinalIgnoreCase) &&
-            (GetWindowLong(_focus, -16) & 0x20) != 0) return false; // ES_PASSWORD
+        if (!IsAllowedTarget(_focus, pid, _rules)) return false;
         var keys = BuildInput(result.Value.Erase, result.Value.Text);
         if (_disposed || window != GetForegroundWindow() || !GetGUIThreadInfo(thread, ref info) || info.Focus != _focus)
             return false;
@@ -161,22 +152,4 @@ internal sealed class ExpansionHook : IDisposable
         }
         return keys;
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct GuiInfo
-    {
-        public int Size, Flags;
-        public nint Active, Focus, Capture, MenuOwner, MoveSize, Caret;
-        public int Left, Top, Right, Bottom;
-    }
-
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
-    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GuiInfo info);
-    [DllImport("user32.dll")] private static extern nint GetKeyboardLayout(uint thread);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern short VkKeyScanEx(char c, nint layout);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ToUnicodeEx(int key, int scan, byte[] state, [Out] char[] buffer, int size, int flags, nint layout);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, System.Text.StringBuilder name, int size);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowLong(nint window, int index);
 }

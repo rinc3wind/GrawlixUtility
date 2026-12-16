@@ -3,6 +3,20 @@ using GrawlixUtility;
 using static GrawlixUtility.WindowManager;
 using Role = GrawlixUtility.AudioDeviceNames.AudioDeviceRole;
 
+if (args.Contains("--quick-editor"))
+{
+    var editorThread = new Thread(() =>
+    {
+        var test = new QuickInsertEditorCheck();
+        test.Run();
+        Environment.ExitCode = test.Passed ? 0 : 1;
+    });
+    editorThread.SetApartmentState(ApartmentState.STA);
+    editorThread.Start();
+    editorThread.Join();
+    return;
+}
+
 static void Check(bool ok, string description)
 {
     if (!ok) throw new Exception(description);
@@ -22,6 +36,32 @@ var languageTest = new Thread(() =>
     Check(label.Text == "Nastavenia", "Existing control switches to Slovak");
     Ui.Apply(false);
     Check(label.Text == "Settings", "Existing control switches back to English");
+    var picker = new QuickInsertWindow([new(new Snippet("email", "Example"), "%email", "Example")], default);
+    Check(picker.Results.SelectedIndex == 0, "Picker selects the first shortcut");
+    picker.Query.Text = "unknown";
+    Check(picker.Results.Items.Count == 0 && picker.Empty.Visibility == System.Windows.Visibility.Visible, "Empty search feedback");
+    picker.Query.Text = "example";
+    Check(picker.Results.SelectedIndex == 0, "Searching replacement text restores selection");
+    Ui.Apply(true);
+    Check(picker.Title == "Rýchle vkladanie", "Picker follows the selected language");
+    Ui.Apply(false);
+    if (args.Contains("--quick-insert"))
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+        using (var registration = new QuickHotkeyRegistration(handle, "Ctrl + Space", () => { }))
+        {
+            try
+            {
+                var otherHandle = new System.Windows.Interop.WindowInteropHelper(picker).EnsureHandle();
+                using var collision = new QuickHotkeyRegistration(otherHandle, "Ctrl + Space", () => { });
+                throw new Exception("Duplicate global shortcut accepted");
+            }
+            catch (ArgumentException) { Check(true, "Report global hotkey conflict"); }
+        }
+        using var reacquired = new QuickHotkeyRegistration(handle, "Ctrl + Space", () => { });
+        Check(true, "Release and reacquire global shortcut");
+    }
+    picker.Close();
     if (args.Contains("--devices"))
     {
         foreach (var flow in new[] { AudioDeviceNames.DataFlow.Capture, AudioDeviceNames.DataFlow.Render })
@@ -67,6 +107,23 @@ var expansion = new ExpansionOptions
     Snippets = [new("email", "test@example.com"), new("sign", "Ďakujem\r\n{date} {time}")]
 };
 var rules = new ExpansionRules(expansion);
+var quickOptions = new ExpansionOptions
+{
+    QuickInsertEnabled = true, Prefix = "::",
+    Snippets = [new("email2", "Second", "Personal"), new("email", "First", "Office"), new("clock", "Now {time}\n{date}", "Tools")]
+};
+var rows = InsertResult.Create(quickOptions, ["clock", "email2"], new DateTime(2026, 12, 16, 8, 5, 0));
+Check(!quickOptions.Enabled && rows[0].Item.Key == "clock" && rows[0].Preview == "Now 08:05 16.12.2026",
+    "Quick Insert works independently and previews variables in recent order");
+Check(InsertResult.Search(rows, "EMAIL").First().Item.Key == "email", "Exact name outranks recent prefix matches");
+Check(InsertResult.Search(rows, "::eml").Count == 2, "Fuzzy search includes configured prefix");
+Check(InsertResult.Search(rows, "offc first").Single().Item.Key == "email", "Search terms span folder and replacement");
+Check(InsertResult.Search(rows, "08:05").Single().Item.Key == "clock", "Find resolved variable text");
+Check(InsertResult.Search(rows, "xyz").Count == 0 && InsertResult.Search(rows, "  ").Count == 3, "Clear search returns all folders");
+var leftScreen = new System.Drawing.Rectangle(-1920, 0, 1920, 1040);
+var nearEdge = QuickInsertWindow.Position(leftScreen, new(-10, 980, 1, 15), 520, 356);
+Check(nearEdge.X == -520 && nearEdge.Y + 356 < 980, "Position above caret and inside left-hand monitor");
+Check(QuickInsertWindow.Position(leftScreen, new(-1400, 10, 1, 20), 520, 356).Y == 36, "Prefer below caret");
 var oldSnippet = System.Text.Json.JsonSerializer.Deserialize<Snippet>("""{"Key":"old","Text":"Legacy"}""");
 Check(oldSnippet?.Folder == "", "Legacy snippets are unfiled");
 var grouped = expansion.ChangeFolder(null, "Work").ChangeFolder(null, "Private");
@@ -117,7 +174,8 @@ try
     var file = Path.Combine(dir.FullName, "profiles.json");
     var data = store.Load();
     Check(!data.Expander.Enabled && data.Expander.Snippets.Count == 0, "Text Expander is opt-in");
-    data.Expander = grouped;
+    Check(!data.Expander.QuickInsertEnabled && data.Expander.QuickInsertHotkey == "Ctrl + Space", "Quick Insert opt-in default");
+    data.Expander = grouped with { QuickInsertEnabled = true, QuickInsertHotkey = "Ctrl + Shift + Space" };
     Check(!data.UseSlovak, "English by default");
     Check(data.AutoHeadphones, "Headphone switching enabled by default");
     data.AutoHeadphones = false;
@@ -129,6 +187,8 @@ try
     data.Profiles[0].Applications.Add(new() { Path = @"C:\Editor.exe", Windows = [new() { X = 45 }] });
     store.Save(data);
     var restoredOptions = store.Load().Expander;
+    Check(restoredOptions.QuickInsertEnabled && restoredOptions.QuickInsertHotkey == "Ctrl + Shift + Space",
+        "Quick Insert enablement and hotkey survive reload");
     Check(restoredOptions.Folders.SequenceEqual(grouped.Folders), "Empty and populated folders survive reload");
     Check(restoredOptions.Enabled && restoredOptions.Snippets.SequenceEqual(grouped.Snippets) &&
         restoredOptions.Exclusions == expansion.Exclusions, "Text Expander settings survive reload");

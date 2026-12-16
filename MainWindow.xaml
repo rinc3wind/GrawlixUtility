@@ -209,6 +209,13 @@
                 <CheckBox x:Name="ExpansionEnabled" Content="{DynamicResource UiExpandEnable}" VerticalAlignment="Center" Margin="0,0,20,0"/>
                 <CheckBox x:Name="AfterSpace" Content="{DynamicResource UiAfterSpace}" VerticalAlignment="Center"/>
               </WrapPanel>
+              <WrapPanel Margin="0,10,0,0">
+                <CheckBox x:Name="EnableQuickInsert" Content="{DynamicResource UiQuickEnable}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="QuickHotkey" Width="184" Foreground="White" AutomationProperties.Name="{DynamicResource UiQuickHotkey}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Foreground="White" Text="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock x:Name="QuickStatus" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="12,0,0,0" FontSize="12"/>
+              </WrapPanel>
               <Grid Margin="0,12,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,12,0">

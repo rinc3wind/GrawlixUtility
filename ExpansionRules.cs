@@ -1,10 +1,16 @@
 namespace GrawlixUtility;
 
-public sealed record Snippet(string Key, string Text, string Folder = "");
+public sealed record Snippet(string Key, string Text, string Folder = "")
+{
+    internal string Expand(DateTime now) => Text.Replace("{date}", now.ToString("dd.MM.yyyy"))
+        .Replace("{time}", now.ToString("HH':'mm")).ReplaceLineEndings("\r");
+}
 
 public sealed record ExpansionOptions
 {
     public bool Enabled { get; init; }
+    public bool QuickInsertEnabled { get; init; }
+    public string QuickInsertHotkey { get; init; } = "Ctrl + Space";
     public string Prefix { get; init; } = "%";
     public bool AfterSpace { get; init; }
     public string Exclusions { get; init; } = "";
@@ -95,9 +101,7 @@ internal sealed class ExpansionRules
         }
         Reset();
         if (match == null) return null;
-        string text = match.Text.Replace("{date}", now.ToString("dd.MM.yyyy"))
-            .Replace("{time}", now.ToString("HH':'mm")).ReplaceLineEndings("\r");
         // The hook consumes the last key (or Space) before it reaches the target.
-        return (_options.Prefix.Length + match.Key.Length - (_options.AfterSpace ? 0 : 1), text);
+        return (_options.Prefix.Length + match.Key.Length - (_options.AfterSpace ? 0 : 1), match.Expand(now));
     }
 }
