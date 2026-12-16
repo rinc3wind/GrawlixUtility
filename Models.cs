@@ -145,6 +145,8 @@ public sealed class Profile : System.ComponentModel.INotifyPropertyChanged
 
 public sealed class AppSettings
 {
+    public ClipboardOptions ClipboardHistory { get; set; } = new();
+    public HotkeyOptions Hotkeys { get; set; } = new();
     public ExpansionOptions Expander { get; set; } = new();
     public bool AutoHeadphones { get; set; } = true;
     public bool UseSlovak { get; set; }

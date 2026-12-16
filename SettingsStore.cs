@@ -61,11 +61,13 @@ internal sealed class SettingsStore(string directory)
                 !data.ChromePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))) ||
             data.Expander.Folders.Distinct(StringComparer.OrdinalIgnoreCase).Count() != data.Expander.Folders.Count ||
             folders.Any(string.IsNullOrWhiteSpace) ||
-            data.Expander.Snippets.Any(s => s.Folder.Length > 0 && !folders.Contains(s.Folder)) ||
-            !QuickHotkeyRegistration.Names.Contains(data.Expander.QuickInsertHotkey))
+            data.Expander.Snippets.Any(s => s.Folder.Length > 0 && !folders.Contains(s.Folder)))
             throw new InvalidDataException(Ui.Text("Invalid Grawlix backup.", "Neplatná záloha aplikácie Grawlix."));
 
         _ = new ExpansionRules(data.Expander);
+        _ = HotkeyChord.Bindings(data.Hotkeys, data.Expander);
+        // A backup must never silently start collecting the recipient's clipboard.
+        data.ClipboardHistory = data.ClipboardHistory with { Enabled = false };
         data.SelectedProfile = data.Profiles.FirstOrDefault(p => p.Name == data.SelectedProfile)?.Name ?? data.Profiles[0].Name;
         // A scheduled task must always point to this installation.
         data.ScheduledStartupPath = data.StartAutomaticallyOnWindowsBoot && data.ScheduledStartupPath != null

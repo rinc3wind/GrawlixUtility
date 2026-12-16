@@ -64,6 +64,10 @@ public partial class MainWindow : Window
             return;
         }
         Ui.Apply(_settings.UseSlovak);
+        HotkeyRows.Items.Refresh();
+        RefreshClipboardLanguage();
+        UpdateHotkeyLabels();
+        HotkeyStatus.Text = "";
         foreach (System.Windows.Forms.ToolStripItem item in _trayIcon.ContextMenuStrip!.Items)
             if (item.Tag is ValueTuple<string, string> labels)
                 item.Text = Ui.Text(labels.Item1, labels.Item2);
@@ -97,6 +101,9 @@ public partial class MainWindow : Window
         AutoHeadphones.IsEnabled = !_store.SavingBlocked;
         ExportBackupButton.IsEnabled = !_store.SavingBlocked;
         InitializeExpander();
+        InitializeClipboard();
+        UpdateColorHotkey();
+        InitializeHotkeys();
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
             Text = "Grawlix Utility",
@@ -106,6 +113,7 @@ public partial class MainWindow : Window
         };
         _trayIcon.DoubleClick += (_, _) => RestoreFromTray();
         AddTrayItem("Open Grawlix Utility", "Otvoriť Grawlix Utility", (_, _) => RestoreFromTray());
+        AddTrayItem("Pick screen color", "Vybrať farbu z obrazovky", (_, _) => Dispatcher.InvokeAsync(StartColorPicker));
         _inputs = new(() => Dispatcher.InvokeAsync(() =>
         {
             if (!_closing && MicrophoneEnabled) DisplayMicrophone();
@@ -200,7 +208,9 @@ public partial class MainWindow : Window
         }
 
         _closing = true;
-        _quickRegistration?.Dispose();
+        _colorPicker?.Close();
+        StopClipboard();
+        _hotkeys?.Dispose();
         _picker?.Close();
         _selectionSave.Stop();
         _expansionHook?.Dispose();
@@ -249,7 +259,7 @@ public partial class MainWindow : Window
     }
 
     private ScrollLockShortcut EnsureScrollLock() =>
-        _shortcut ??= new(Dispatcher, () => ToggleMicrophone(), SwitchToSpeakers);
+        _shortcut ??= new(Dispatcher, ExecuteHotkey);
 
     private void SwitchToSpeakers()
     {
@@ -288,6 +298,7 @@ public partial class MainWindow : Window
             if (legacy.Length > 0)
                 throw new InvalidOperationException(Ui.Text("Exit the old MicToggle tray app before enabling Scroll Lock.", "Pred zapnutím skratky Scroll Lock ukončite starú aplikáciu MicToggle v oblasti oznámení."));
             EnsureScrollLock().SetMicrophoneEnabled(true);
+            RefreshBindings();
             _micHealth.Start();
             _micError = null;
         }
@@ -451,7 +462,7 @@ public partial class MainWindow : Window
         try { if (enabled) _shortcut?.SetLight(state is MicState.Active or MicState.Mixed); }
         catch (Exception ex) { _micError = ex.Message; }
 
-        var label = !enabled ? Ui.Text("Shortcut disabled", "Skratka je vypnutá") : state switch
+        var label = !enabled ? Ui.Text("Microphone controls off", "Ovládanie mikrofónu je vypnuté") : state switch
         {
             MicState.Muted => Ui.Text("Microphone muted", "Mikrofón je stlmený"),
             MicState.Active => Ui.Text("Microphone unmuted", "Mikrofón je zapnutý"),
@@ -473,9 +484,9 @@ public partial class MainWindow : Window
         _trayMute.Enabled = ToggleMuteButton.IsEnabled = enabled && state != MicState.Unavailable;
         _trayMute.Text = !_trayMute.Enabled ? label : state == MicState.Muted ? Ui.Text("Unmute microphone", "Zapnúť mikrofón") : Ui.Text("Mute microphone", "Stlmiť mikrofón");
         ToggleMuteButton.Content = state == MicState.Muted ? Ui.Text("Unmute", "Zapnúť zvuk") : Ui.Text("Mute", "Stlmiť");
-        MicStatusDetailText.Text = warning ?? (!enabled ? Ui.Text("Enable the shortcut to control your microphone.", "Ak chcete ovládať mikrofón, povoľte skratku.") :
+        MicStatusDetailText.Text = warning ?? (!enabled ? Ui.Text("Enable microphone controls to use the hotkey and tray menu.", "Ak chcete použiť skratku a ponuku pri hodinách, zapnite ovládanie mikrofónu.") :
             _audioSubscription is null || !_inputs.NotificationsAvailable ? Ui.Text("Notifications unavailable. Checking every 20 seconds.", "Oznámenia nie sú dostupné. Stav sa kontroluje každých 20 sekúnd.") :
-            Ui.Text("Use Scroll Lock or the Grawlix tray menu to toggle mute.", "Stlmenie prepnete klávesom Scroll Lock alebo v ponuke Grawlix pri hodinách."));
+            Ui.Text("You can also toggle mute in the Grawlix tray menu.", "Stlmenie prepnete aj v ponuke Grawlix pri hodinách."));
 
         if (!notify) return;
         var result = ReconnectNotice(state, warning, _audioSubscription is not null && _inputs.NotificationsAvailable);
@@ -598,6 +609,7 @@ public partial class MainWindow : Window
         _micHealth.Stop();
         _verificationWarning = null;
         _shortcut?.SetMicrophoneEnabled(false);
+        RefreshBindings();
         _inputs.Dispose();
         _micError = null;
         RefreshMicrophones();
@@ -673,8 +685,8 @@ public partial class MainWindow : Window
         {
             SaveSettings();
             StartupSettingsStatus.Text = _settings.StartMicrophoneToggleAutomatically
-                ? Ui.Text("Scroll Lock will be enabled when Grawlix Utility opens.", "Skratka Scroll Lock sa zapne pri spustení Grawlix Utility.")
-                : Ui.Text("Scroll Lock will be disabled on startup.", "Skratka Scroll Lock bude pri spustení vypnutá.");
+                ? Ui.Text("Microphone controls will be enabled on startup.", "Ovládanie mikrofónu sa zapne pri spustení.")
+                : Ui.Text("Microphone controls will be disabled on startup.", "Ovládanie mikrofónu bude pri spustení vypnuté.");
         }
         catch (Exception ex)
         {

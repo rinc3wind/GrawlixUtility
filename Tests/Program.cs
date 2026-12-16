@@ -3,6 +3,17 @@ using GrawlixUtility;
 using static GrawlixUtility.WindowManager;
 using Role = GrawlixUtility.AudioDeviceNames.AudioDeviceRole;
 
+if (args.Contains("--color-picker"))
+{
+    bool passed = false;
+    var thread = new Thread(() => passed = ColorPickerCheck.Run());
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.Start();
+    thread.Join();
+    Check(passed, "Screen color selection and Escape cancellation");
+    return;
+}
+
 if (args.Contains("--quick-editor"))
 {
     var editorThread = new Thread(() =>
@@ -36,6 +47,22 @@ var languageTest = new Thread(() =>
     Check(label.Text == "Nastavenia", "Existing control switches to Slovak");
     Ui.Apply(false);
     Check(label.Text == "Settings", "Existing control switches back to English");
+    var rowTemplate = (System.Windows.DataTemplate)app.Resources["HotkeyRowTemplate"];
+    var keyGrid = (System.Windows.Controls.Grid)rowTemplate.LoadContent();
+    var keyRow = new MainWindow.HotkeyRow(HotkeyAction.Speakers, "Ctrl + Scroll Lock", true);
+    keyGrid.DataContext = keyRow;
+    window.Content = keyGrid;
+    keyGrid.Measure(new System.Windows.Size(580, 80));
+    keyGrid.Arrange(new System.Windows.Rect(0, 0, 580, 80));
+    keyGrid.UpdateLayout();
+    var modBox = (System.Windows.Controls.ComboBox)keyGrid.Children[1];
+    var keyBox = (System.Windows.Controls.ComboBox)keyGrid.Children[2];
+    Check((string)modBox.SelectedItem == "Ctrl" && (string)keyBox.SelectedItem == "Scroll Lock",
+        "Hotkey editor displays existing binding");
+    modBox.SelectedItem = "Ctrl + Shift";
+    keyBox.SelectedItem = "M";
+    ((System.Windows.Controls.CheckBox)keyGrid.Children[0]).IsChecked = false;
+    Check(keyRow.Shortcut == "Ctrl + Shift + M" && !keyRow.Enabled, "Hotkey editor updates assigned key and toggle");
     var picker = new QuickInsertWindow([new(new Snippet("email", "Example"), "%email", "Example")], default);
     Check(picker.Results.SelectedIndex == 0, "Picker selects the first shortcut");
     picker.Query.Text = "unknown";
@@ -48,20 +75,59 @@ var languageTest = new Thread(() =>
     if (args.Contains("--quick-insert"))
     {
         var handle = new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
-        using (var registration = new QuickHotkeyRegistration(handle, "Ctrl + Space", () => { }))
+        using (new ClipboardListener(handle, "", _ => throw new Exception("Unexpected clipboard read"))) { }
+        using (new ClipboardListener(handle, "", _ => throw new Exception("Unexpected clipboard read")))
+            Check(true, "Clipboard listener registers again after disposal");
+        var testChord = HotkeyChord.Parse("Ctrl + Alt + Shift + F10");
+        var otherHandle = new System.Windows.Interop.WindowInteropHelper(picker).EnsureHandle();
+        using var collision = new HotkeyManager(otherHandle, _ => { });
+        HotkeyAction? received = null;
+        using (var registration = new HotkeyManager(handle, action => received = action))
         {
+            registration.Apply(new() { [testChord] = HotkeyAction.QuickInsert }, () => { });
             try
             {
-                var otherHandle = new System.Windows.Interop.WindowInteropHelper(picker).EnsureHandle();
-                using var collision = new QuickHotkeyRegistration(otherHandle, "Ctrl + Space", () => { });
+                collision.Apply(new() { [testChord] = HotkeyAction.Speakers }, () => throw new Exception("Saved a conflicting shortcut"));
                 throw new Exception("Duplicate global shortcut accepted");
             }
             catch (ArgumentException) { Check(true, "Report global hotkey conflict"); }
+            registration.Apply(new() { [testChord] = HotkeyAction.Microphone }, () => { });
+            HotkeyTestMessage.Dispatch(handle, testChord);
+            Check(received == HotkeyAction.Microphone, "Window message dispatches the remapped action");
+            Check(registration.IsActive(HotkeyAction.Microphone) && !registration.IsActive(HotkeyAction.QuickInsert),
+                "Reuse an existing registration when changing its assigned action");
+            try { registration.Apply([], () => throw new IOException("Synthetic failed save")); }
+            catch (IOException) { Check(registration.IsActive(HotkeyAction.Microphone), "Keep shortcuts on failed save"); }
         }
-        using var reacquired = new QuickHotkeyRegistration(handle, "Ctrl + Space", () => { });
-        Check(true, "Release and reacquire global shortcut");
+        collision.Apply(new() { [testChord] = HotkeyAction.ShowWindow }, () => { });
+        Check(collision.IsActive(HotkeyAction.ShowWindow), "Release and reacquire global shortcut");
     }
     picker.Close();
+    var clips = new ClipboardHistory();
+    var stamp = DateTime.UtcNow;
+    var favorite = new Clip("Test favorite") { Pinned = true };
+    clips.Add(favorite, stamp);
+    clips.Add(new Clip("Test favorite"), stamp.AddSeconds(1));
+    Check(clips.Items.Single() == favorite && favorite.Captured > stamp, "Duplicate clipboard text retains its pin");
+    for (int i = 0; i < 110; i++) clips.Add(new Clip(i.ToString()), stamp);
+    Check(clips.Items.Count == 100 && clips.Items.Last() == favorite && clips.Search("")[0] == favorite,
+        "Clipboard limit keeps pinned items first in search");
+    Check(!clips.Expire(stamp.AddHours(2), 0) && clips.Expire(stamp.AddHours(1), 60) &&
+        clips.Items.Single() == favorite, "Clipboard expiry preserves pins and supports session mode");
+    Check(!clips.Add(new Clip(new string('x', ClipboardHistory.MaxText + 1)), stamp), "Reject oversized clipboard text");
+    var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(2, 2, 96, 96,
+        System.Windows.Media.PixelFormats.Bgra32, null, new byte[16], 8);
+    bitmap.Freeze();
+    clips.Add(new Clip(bitmap), stamp);
+    var paste = new QuickInsertWindow(clips, default);
+    Check(paste.Results.Items.Count == 2 && clips.Items.First().Bytes == 16, "Clipboard picker includes bitmaps and text");
+    paste.Query.Text = "FAVORITE";
+    Check(paste.Results.Items.Count == 1 && paste.Results.SelectedItem == favorite, "Clipboard picker filters case independently");
+    paste.Close();
+    clips.Clear();
+    Check(clips.Items.Count == 0, "Clear clipboard history includes pinned items");
+    Check(ClipboardListener.ParseExclusions("Safe.exe, secret; Test.EXE").SetEquals(["safe", "SECRET", "test"]),
+        "Clipboard exclusions accept process and executable names");
     if (args.Contains("--devices"))
     {
         foreach (var flow in new[] { AudioDeviceNames.DataFlow.Capture, AudioDeviceNames.DataFlow.Render })
@@ -176,6 +242,7 @@ try
     Check(!data.Expander.Enabled && data.Expander.Snippets.Count == 0, "Text Expander is opt-in");
     Check(!data.Expander.QuickInsertEnabled && data.Expander.QuickInsertHotkey == "Ctrl + Space", "Quick Insert opt-in default");
     data.Expander = grouped with { QuickInsertEnabled = true, QuickInsertHotkey = "Ctrl + Shift + Space" };
+    data.Hotkeys = new HotkeyOptions { Microphone = "Ctrl + Shift + M", Speakers = "F8", BindShowWindow = true };
     Check(!data.UseSlovak, "English by default");
     Check(data.AutoHeadphones, "Headphone switching enabled by default");
     data.AutoHeadphones = false;
@@ -203,8 +270,11 @@ try
     importer.Save(original);
     data.SelectedProfile = "Work";
     data.WebApps.Add(new() { Url = "https://example.org/Case" });
+    data.ClipboardHistory = new ClipboardOptions { Enabled = true, ExpiryMinutes = 15 };
     store.Export(portable, data);
     var imported = importer.ReadImport(portable);
+    Check(!imported.ClipboardHistory.Enabled && imported.ClipboardHistory.ExpiryMinutes == 15,
+        "Clipboard capture requires opt-in after import");
     Check(imported.ScheduledStartupPath == Environment.ProcessPath && imported.StartAutomaticallyOnWindowsBoot,
         "Imported startup task uses local executable");
     Check(importer.Load().Profiles.Single().Name == "Original", "Backup preview leaves live settings intact");
@@ -212,6 +282,7 @@ try
     Check(safetyCopy != null && importer.ReadImport(safetyCopy).Profiles.Single().Name == "Original",
         "Import preserves a separately restorable safety copy");
     var installed = new SettingsStore(destination.FullName).Load();
+    Check(installed.Hotkeys == data.Hotkeys, "Custom hotkeys survive save, export and import");
     Check(installed.SelectedProfile == "Work" && installed.Profiles.Single().Applications.Single().Windows.Single().X == 45 &&
         installed.UseSlovak && !installed.AutoHeadphones && installed.WebApps.Single().Url == "https://example.org/Case",
         "Backup round trip restores preferences, links and layout coordinates");
@@ -424,14 +495,41 @@ Check(!ScrollLockShortcut.IsScrollEvent(0x03, 0x46, 1) && !ScrollLockShortcut.Is
     "Leave Ctrl + Pause and unrelated Break events alone");
 Check(ScrollLockShortcut.IsScrollEvent(0x91, 0x46, 0) && !ScrollLockShortcut.IsScrollEvent(0x91, 0x46, 0x10) &&
     !ScrollLockShortcut.IsScrollEvent(0x03, 0x46, 0x10), "Ignore injected Scroll Lock and Break events");
-foreach (bool enabled in new[] { false, true })
-    Check(ScrollLockShortcut.Resolve(enabled, true, false) == ScrollLockShortcut.ShortcutAction.Speakers,
-        $"Ctrl + Scroll Lock only selects speakers with microphone control {enabled}");
-Check(ScrollLockShortcut.Resolve(true, false, false) == ScrollLockShortcut.ShortcutAction.Microphone &&
-    ScrollLockShortcut.Resolve(false, false, false) == ScrollLockShortcut.ShortcutAction.Pass,
-    "Plain Scroll Lock follows microphone shortcut setting");
-Check(ScrollLockShortcut.Resolve(true, true, true) == ScrollLockShortcut.ShortcutAction.Pass,
-    "Other Ctrl combinations do not toggle the microphone");
+var standardKeys = HotkeyChord.Bindings(new(), new());
+Check(HotkeyChord.Bindings(new() { BindColorPicker = true }, new())[new(3, 0x43)] == HotkeyAction.ColorPicker,
+    "Color picker defaults to Ctrl + Alt + C when enabled");
+Check(new ScreenColor(0, 10, 255).Hex == "#000AFF" && new ScreenColor(0, 10, 255).Rgb == "rgb(0, 10, 255)",
+    "Color picker preserves leading zeros and RGB order");
+foreach (var bounds in new[] { new System.Drawing.Rectangle(-1920, -180, 1920, 1080), new System.Drawing.Rectangle(0, 0, 1280, 720) })
+{
+    var size = new System.Drawing.Size(254, 134);
+    foreach (var point in new[] { bounds.Location, new System.Drawing.Point(bounds.Right - 1, bounds.Bottom - 1) })
+    {
+        var preview = new System.Drawing.Rectangle(ScreenColorPicker.Placement(bounds, point, size), size);
+        Check(bounds.Contains(preview) && !preview.Contains(point), "Color preview stays on screen away from the sample");
+    }
+}
+Check(InsertTarget.PasteKeys().Select(k => ((int)k.Data.Key.VirtualKey, (int)k.Data.Key.Flags))
+    .SequenceEqual([(17, 0), (86, 0), (86, 2), (17, 2)]), "Paste presses and releases Ctrl + V in order");
+Check(HotkeyChord.Bindings(new() { BindClipboard = true }, new())[new(3, 0x56)] == HotkeyAction.Clipboard,
+    "Clipboard hotkey defaults to Ctrl + Alt + V when enabled");
+try { HotkeyChord.Bindings(new() { BindClipboard = true, Clipboard = "Scroll Lock" }, new()); throw new Exception("Duplicate clipboard hotkey"); }
+catch (ArgumentException) { Check(true, "Reject clipboard hotkey collisions"); }
+Check(standardKeys.Count == 2 && standardKeys[new(0, 0x91)] == HotkeyAction.Microphone &&
+    standardKeys[new(2, 0x91)] == HotkeyAction.Speakers, "Keep default Scroll Lock shortcuts");
+var noMic = HotkeyChord.Bindings(new() { BindMicrophone = false }, new());
+Check(noMic.Count == 1 && noMic[new(2, 0x91)] == HotkeyAction.Speakers, "Speaker hotkey is independent of the microphone");
+var swapped = HotkeyChord.Bindings(new() { Microphone = "Ctrl + Scroll Lock", Speakers = "Scroll Lock" },
+    new() { QuickInsertEnabled = true, QuickInsertHotkey = "Ctrl + Alt + K" });
+Check(swapped[new(0, 0x91)] == HotkeyAction.Speakers && swapped[new(2, 0x91)] == HotkeyAction.Microphone &&
+    swapped[new(3, 0x4B)] == HotkeyAction.QuickInsert, "Swap audio keys and remap Quick Insert");
+try { HotkeyChord.Bindings(new(), new() { QuickInsertEnabled = true, QuickInsertHotkey = "Scroll Lock" }); throw new Exception("Duplicate key"); }
+catch (ArgumentException) { Check(true, "Reject duplicate enabled hotkeys"); }
+foreach (string key in new[] { "A", "Shift + 1", "Space", "Ctrl + Invalid" })
+{
+    try { HotkeyChord.Parse(key); throw new Exception("Accepted unsafe hotkey"); }
+    catch (ArgumentException) { Check(true, "Reject unsafe or invalid hotkey " + key); }
+}
 var cable = new AudioDeviceInfo("virtual", "Speakers (VB-Audio Virtual Cable)");
 var real = new AudioDeviceInfo("real", "Speakers (Realtek USB Audio)");
 Check(AudioDeviceNames.ChooseSpeakers([cable, real], cable.Id) == real, "Skip virtual speaker output");

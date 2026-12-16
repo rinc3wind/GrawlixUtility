@@ -4,6 +4,26 @@ Grawlix Utility is a Windows desktop app for saving and restoring window layouts
 
 Press **Ctrl + Scroll Lock** to switch Windows playback and calls to active speakers without toggling the microphone. This works from the tray even when the microphone shortcut is disabled. The shortcut skips VB-Audio and Virtual Cable endpoints. Automatic headphone switching on unmute still follows your settings.
 
+## Colors
+
+Select **Pick screen color** from **Colors** or the tray menu. Optionally enable **Color picker** in **Hotkeys** for Ctrl + Alt + C. Move the pointer to inspect magnified pixels. Left-click or press Enter to copy the center pixel as HEX. Right-click or press Esc to cancel. Click an RGB or HEX value to copy it. The last 12 distinct colors are available until exit. Clicking a recent swatch copies its HEX value.
+
+## Clipboard
+
+On **Clipboard**, select **Keep history** and click **Apply**. Only new copies are captured. Enable **Paste popup** for **Ctrl + Alt + V** (customizable in **Hotkeys**). In another app, search, use the arrows and press Enter to paste or Esc to cancel. The selected plain text or bitmap replaces the Windows clipboard. The popup checks focus before sending Ctrl + V.
+
+Double-click a row to copy it. Pin items to keep them through expiry or use **Create shortcut** to open a Text Expander draft for text up to 4,096 characters. Saving that shortcut makes it part of your settings and backups.
+
+History stays in memory while running, including in the tray. Disabling history or exiting clears it, including pins. Clearing history leaves the Windows clipboard untouched. Unpinned items expire after an hour by default. History holds up to 100 items and 64 MiB of estimated data, with a limit of 262,144 characters per text item. If pins fill the limit, unpin or delete items to resume capture.
+
+Enter excluded executable names separated by commas or semicolons. Exclusions also block the popup in those apps. Some apps copy secrets without marking them as private. Exclusions and Windows clipboard privacy flags cannot identify every secret. History is excluded from backups and importing preferences turns capture off.
+
+## Hotkeys
+
+Open **Hotkeys** to enable, disable or reassign global actions. Pick modifiers and a key, then click **Apply**. The defaults are Scroll Lock for microphone mute, Ctrl + Scroll Lock for speakers, Ctrl + Space for Quick Insert and Ctrl + Alt + G for showing Grawlix. Quick Insert and Show Grawlix are opt-in. **Restore default keys** keeps the saved enable switches and takes effect on **Apply**.
+
+Use Ctrl or Alt with letters, digits and Space. F1–F11 and Scroll Lock can be used alone. Duplicate enabled combinations are rejected. Standard shortcuts are registered through Windows. Scroll Lock combinations use the existing keyboard hook to preserve the microphone indicator, so conflicts with other keyboard hooks may not be detected. The microphone action requires active controls on the Microphone tab. All assignments are included in backups.
+
 ## Text Expander
 
 1. Open **Text Expander**, check **Enable Text Expander** and click **Apply**.
@@ -18,7 +38,7 @@ The feature is off by default. It runs locally and uses simulated keyboard input
 
 ### Quick Insert
 
-On the **Text Expander** tab, check **Enable Quick Insert**, choose a hotkey and click **Apply**. Quick Insert is off by default and works independently of automatic expansion. If the hotkey is unavailable, choose another combination. A registered shortcut takes precedence over application shortcuts such as IDE completion.
+On the **Hotkeys** tab, check **Quick Insert**, choose a hotkey and click **Apply**. Quick Insert is off by default and works independently of automatic expansion. You can also enable it on the Text Expander tab. A registered shortcut takes precedence over application shortcuts such as IDE completion.
 
 In another app, focus an editor and press **Ctrl + Space** (the default). Search shortcut names, folders or replacement text, including partial matches. Use **↑ / ↓** to select a result and **Enter**, **Tab** or a click to insert it. **Esc** returns to the editor without inserting. Clicking elsewhere dismisses the picker. Recent selections appear first for the current session.
 
@@ -116,7 +136,7 @@ Append `--` followed by any of these flags.
 - `--devices` checks the audio selectors against the current Windows defaults.
 - `--audio` checks Core Audio notifications and reads microphone states without changing them.
 - `--expander-smoke` registers, updates and disposes the Text Expander hooks with an empty shortcut list.
-- `--quick-insert` briefly registers Ctrl + Space in hidden test windows to verify conflict handling and release. Run it when this hotkey is free.
+- `--quick-insert` briefly registers Ctrl + Alt + Shift + F10 in hidden test windows to verify dispatch, conflict handling and release. Run it when this hotkey is free.
 - Run `--quick-editor` separately to open a disposable WPF editor and check search, focus restoration and Unicode insertion. Leave the test windows focused until they close.
 - `--allocations` reports managed bytes allocated on the calling thread per operation, averaged over 50 iterations after five warmups. It uses a 4 KiB in-memory icon, 100 synthetic window matches and an unchanged settings file with 250 shortcuts. Compare runs with the same build configuration and runtime.
 

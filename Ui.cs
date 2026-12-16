@@ -17,7 +17,35 @@ internal static class Ui
         resources["UiImport"] = Text("Import backup…", "Importovať zálohu…");
         resources["UiExpandEnable"] = Text("Enable Text Expander", "Zapnúť Text Expander");
         resources["UiQuickEnable"] = Text("Enable Quick Insert", "Zapnúť rýchle vkladanie");
-        resources["UiQuickHotkey"] = Text("Quick Insert hotkey", "Klávesová skratka na rýchle vkladanie");
+        resources["UiHotkeys"] = Text("Hotkeys", "Skratky");
+        resources["UiManageHotkeys"] = Text("Manage hotkeys", "Správa skratiek");
+        resources["UiClipboard"] = Text("Clipboard", "Schránka");
+        resources["UiColors"] = Text("Colors", "Farby");
+        resources["UiPickColor"] = Text("Pick screen color", "Vybrať farbu z obrazovky");
+        resources["UiColorHint"] = Text("Click a pixel or press Enter to copy its HEX value. Press Esc or right-click to cancel.",
+            "Kliknutím na pixel alebo stlačením Enter skopírujete HEX. Výber zrušíte klávesom Esc alebo pravým tlačidlom.");
+        resources["UiRecentColors"] = Text("Recent colors", "Posledné farby");
+        resources["UiColorEmpty"] = Text("Pick a color to see its values here.", "Vyberte farbu a zobrazia sa tu jej hodnoty.");
+        resources["UiColorCopy"] = Text("Click a value to copy it", "Kliknutím skopírujete hodnotu");
+        resources["UiClipEnable"] = Text("Keep history", "Ukladať históriu");
+        resources["UiClipPopup"] = Text("Paste popup", "Okno na vloženie");
+        resources["UiClipHint"] = Text("Text and images stay in memory until disabled or closed. Pins skip expiry. Exclude apps that copy passwords or other sensitive data.",
+            "Text a obrázky zostávajú v pamäti do vypnutia histórie alebo ukončenia aplikácie. Pripnuté položky nevypršia. Vylúčte aplikácie, ktoré kopírujú heslá alebo citlivé údaje.");
+        resources["UiClipExclude"] = Text("Excluded applications (.exe)", "Vylúčené aplikácie (.exe)");
+        resources["UiClipExpiry"] = Text("Expire after", "Vymazať po");
+        resources["UiClipClear"] = Text("Clear all", "Vymazať všetko");
+        resources["UiSearchClips"] = Text("Search history", "Hľadať v histórii");
+        resources["UiClipSnippet"] = Text("Create shortcut", "Vytvoriť skratku");
+        resources["UiCopyClip"] = Text("Copy", "Kopírovať");
+        resources["UiNoClips"] = Text("No matching clipboard items", "Žiadne zodpovedajúce položky");
+        resources["UiHotkeyHint"] = Text("Choose global shortcuts that work while Grawlix is in the tray. Click Apply to save changes.",
+            "Vyberte globálne skratky, ktoré fungujú aj na pozadí. Zmeny uložíte kliknutím na Použiť.");
+        resources["UiHotkeyAction"] = Text("Enabled actions", "Povolené akcie");
+        resources["UiModifiers"] = Text("Modifiers", "Modifikátory");
+        resources["UiKey"] = Text("Key", "Kláves");
+        resources["UiHotkeyHelp"] = Text("Use Ctrl or Alt with letters, digits and Space. Choose — for a single function key or Scroll Lock. The microphone shortcut requires microphone controls to be enabled.",
+            "K písmenám, číslam a medzerníku pridajte Ctrl alebo Alt. Pre samostatný funkčný kláves alebo Scroll Lock vyberte —. Skratka mikrofónu vyžaduje zapnuté ovládanie mikrofónu.");
+        resources["UiResetKeys"] = Text("Restore default keys", "Obnoviť predvolené klávesy");
         resources["UiQuickTitle"] = Text("Quick Insert", "Rýchle vkladanie");
         resources["UiQuickSearch"] = Text("Search shortcuts, text or folders", "Hľadať skratky, text alebo priečinky");
         resources["UiQuickEmpty"] = Text("No shortcuts match your search.", "Žiadne skratky nezodpovedajú hľadaniu.");
@@ -50,9 +78,9 @@ internal static class Ui
         resources["UiCancel"] = Text("Cancel", "Zrušiť");
         resources["UiCloseAll"] = Text("Close all", "Zavrieť všetko");
         resources["UiDeleteProfile"] = Text("Delete profile", "Odstrániť profil");
-        resources["UiDisable"] = Text("Disable shortcut", "Vypnúť skratku");
-        resources["UiAutoMic"] = Text("Enable Scroll Lock microphone shortcut on startup", "Pri spustení zapnúť skratku Scroll Lock pre mikrofón");
-        resources["UiEnable"] = Text("Enable shortcut", "Zapnúť skratku");
+        resources["UiDisable"] = Text("Disable controls", "Vypnúť ovládanie");
+        resources["UiAutoMic"] = Text("Enable microphone controls on startup", "Pri spustení zapnúť ovládanie mikrofónu");
+        resources["UiEnable"] = Text("Enable controls", "Zapnúť ovládanie");
         resources["UiLayouts"] = Text("Layouts", "Rozloženia");
         resources["UiMic"] = Text("Microphone", "Mikrofón");
         resources["UiTray"] = Text("Minimize to tray on exit", "Pri zatvorení minimalizovať do oblasti oznámení");
@@ -78,16 +106,15 @@ internal static class Ui
         resources["UiDrop"] = Text("Drop executable files to add them", "Súbory pridáte presunutím sem");
         resources["UiEnterName"] = Text("Enter a profile name.", "Zadajte názov profilu.");
         resources["UiMicHint"] = Text("Grawlix controls the default and communications microphones together. The Scroll Lock LED lights up when either is unmuted.", "Grawlix ovláda predvolený aj komunikačný mikrofón súčasne. Kontrolka Scroll Lock svieti, keď je aspoň jeden z nich zapnutý.");
-        resources["UiDisabled"] = Text("Microphone shortcut disabled.", "Skratka mikrofónu je vypnutá.");
+        resources["UiDisabled"] = Text("Microphone controls off.", "Ovládanie mikrofónu je vypnuté.");
         resources["UiToggle"] = Text("MICROPHONE TOGGLE", "OVLÁDANIE MIKROFÓNU");
-        resources["UiMicTitle"] = Text("Mute your microphone with Scroll Lock", "Stlmenie mikrofónu klávesom Scroll Lock");
+        resources["UiMicTitle"] = Text("Toggle microphone mute", "Prepnúť stlmenie mikrofónu");
         resources["UiChromeMissing"] = Text("No Chrome executable selected", "Nie je vybratý spustiteľný súbor prehliadača Chrome");
         resources["UiProfileName"] = Text("Profile name", "Názov profilu");
         resources["UiProfile"] = Text("PROFILE", "PROFIL");
         resources["UiReady"] = Text("Ready", "Pripravené");
-        resources["UiInputs"] = Text("Scroll Lock affects these default input devices:", "Scroll Lock ovláda tieto predvolené vstupné zariadenia:");
         resources["UiSettings"] = Text("Settings", "Nastavenia");
-        resources["UiShortcutHint"] = Text("Ctrl + Scroll Lock switches audio to speakers even when the microphone shortcut is off. Both shortcuts work from the tray.", "Ctrl + Scroll Lock prepne zvuk na reproduktory aj pri vypnutej skratke mikrofónu. Obe skratky fungujú aj na pozadí.");
+        resources["UiShortcutHint"] = Text("Switch to speakers", "Prepnúť na reproduktory");
         resources["UiNextStart"] = Text("This setting takes effect the next time Grawlix Utility opens.", "Zmena sa prejaví pri ďalšom spustení Grawlix Utility.");
         resources["UiWeb"] = Text("Webpages", "Webové stránky");
         resources["UiUrl"] = Text("Enter a webpage URL (e.g. https://example.com)", "Zadajte adresu stránky (napr. https://example.com)");

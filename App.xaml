@@ -88,5 +88,23 @@
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="itemBorder" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter /></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="itemBorder" Property="Background" Value="#303B4B"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="itemBorder" Property="Background" Value="#28364A"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
       </Style></Setter.Value></Setter>
     </Style>
+    <DataTemplate x:Key="ClipTemplate">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Image Source="{Binding Image}" MaxWidth="38" MaxHeight="28" Stretch="Uniform"/>
+        <TextBlock Grid.Column="1" Margin="6,0,8,0" VerticalAlignment="Center" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextMain}"/>
+        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Label}" FontSize="11" Foreground="{StaticResource Accent}"/>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="HotkeyRowTemplate">
+      <Grid Margin="0,6">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="162"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+        <CheckBox Content="{Binding Label}" IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center"/>
+        <ComboBox Grid.Column="1" Margin="0,0,10,0" Foreground="White" IsSynchronizedWithCurrentItem="False"
+                  AutomationProperties.Name="{Binding Label}" ItemsSource="{Binding Modifiers}" SelectedItem="{Binding Modifier, Mode=TwoWay}"/>
+        <ComboBox Grid.Column="2" Foreground="White" IsSynchronizedWithCurrentItem="False"
+                  AutomationProperties.Name="{Binding Label}" ItemsSource="{Binding Keys}" SelectedItem="{Binding Key, Mode=TwoWay}"/>
+      </Grid>
+    </DataTemplate>
   </Application.Resources>
 </Application>

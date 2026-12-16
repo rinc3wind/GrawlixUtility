@@ -12,7 +12,8 @@ internal sealed class ScrollLockShortcut : IDisposable
     private const uint Injected = 0x10, KeyUp = 2;
     private readonly HookProc _callback;
     private readonly Dispatcher _dispatcher;
-    private readonly Action _toggle, _speakers;
+    private readonly Action<HotkeyAction> _execute;
+    private volatile IReadOnlyDictionary<HotkeyChord, HotkeyAction> _bindings = new Dictionary<HotkeyChord, HotkeyAction>();
     private bool _original;
     private volatile bool _microphoneEnabled;
     public bool MicrophoneEnabled => _microphoneEnabled;
@@ -22,11 +23,10 @@ internal sealed class ScrollLockShortcut : IDisposable
     private bool _held;
     private bool _consume;
 
-    public ScrollLockShortcut(Dispatcher dispatcher, Action toggle, Action speakers)
+    public ScrollLockShortcut(Dispatcher dispatcher, Action<HotkeyAction> execute)
     {
         _dispatcher = dispatcher;
-        _toggle = toggle;
-        _speakers = speakers;
+        _execute = execute;
         _callback = Handle;
         _ownership = new(false, EventResetMode.ManualReset, @"Local\Grawlix.ScrollLock", out var created);
         if (!created)
@@ -84,16 +84,15 @@ internal sealed class ScrollLockShortcut : IDisposable
         if (PressedOnce(ref _held, down))
         {
             // Choose once on physical key-down, before Ctrl can be released.
-            var action = Resolve(_microphoneEnabled, key == Cancel || GetAsyncKeyState(0x11) < 0,
-                GetAsyncKeyState(0x10) < 0 || GetAsyncKeyState(0x12) < 0 ||
-                GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0);
-            _consume = action != ShortcutAction.Pass;
+            int modifiers = (key == Cancel || GetAsyncKeyState(0x11) < 0 ? 2 : 0) |
+                (GetAsyncKeyState(0x10) < 0 ? 4 : 0) | (GetAsyncKeyState(0x12) < 0 ? 1 : 0) |
+                (GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0 ? 8 : 0);
+            var bindings = _bindings;
+            _consume = bindings.TryGetValue(new(modifiers, ScrollLock), out var action);
             if (_consume)
                 _dispatcher.InvokeAsync(() =>
                 {
-                    if (_disposed) return;
-                    if (action == ShortcutAction.Speakers) _speakers();
-                    else if (_microphoneEnabled) _toggle();
+                    if (!_disposed && ReferenceEquals(bindings, _bindings)) _execute(action);
                 });
         }
         bool consume = _consume;
@@ -101,17 +100,13 @@ internal sealed class ScrollLockShortcut : IDisposable
         return consume ? 1 : CallNextHookEx(IntPtr.Zero, code, message, data);
     }
 
-    internal enum ShortcutAction { Pass, Microphone, Speakers }
+    internal void UpdateBindings(IReadOnlyDictionary<HotkeyChord, HotkeyAction> bindings) => _bindings = bindings;
 
     // Ctrl + Scroll Lock may become VK_CANCEL with scan 46. Ctrl + Pause
     // uses the extended E0 46 variant. Never respond to our injected LED events.
     internal static bool IsScrollEvent(int key, int scan, int flags) =>
         (flags & Injected) == 0 && (key == ScrollLock ||
             (key == Cancel && scan == 0x46 && (flags & 1) == 0));
-
-    internal static ShortcutAction Resolve(bool microphoneEnabled, bool ctrl, bool otherModifier) =>
-        ctrl && !otherModifier ? ShortcutAction.Speakers :
-        microphoneEnabled && !ctrl ? ShortcutAction.Microphone : ShortcutAction.Pass;
 
     public void SetMicrophoneEnabled(bool enabled)
     {

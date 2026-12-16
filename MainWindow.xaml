@@ -24,7 +24,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="Padding" Value="9,9" />
       <Setter Property="Margin" Value="0,0,6,10" />
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Cursor" Value="Hand" />
@@ -155,7 +155,7 @@
         <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18">
           <StackPanel>
             <TextBlock Text="{DynamicResource UiToggle}" Foreground="{StaticResource TextMuted}" FontSize="11" FontWeight="Bold" />
-            <TextBlock Text="{DynamicResource UiMicTitle}" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,0" />
+            <TextBlock x:Name="MicHotkeyTitle" Text="{DynamicResource UiMicTitle}" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,0" />
             <TextBlock Text="{DynamicResource UiMicHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
           </StackPanel>
         </Border>
@@ -163,7 +163,7 @@
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
             <Ellipse x:Name="MicStatusDot" Width="12" Height="12" Fill="{StaticResource TextMuted}" HorizontalAlignment="Center" />
             <TextBlock x:Name="MicStatusText" Text="{DynamicResource UiChecking}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
-            <TextBlock Text="{DynamicResource UiShortcutHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,6,0,10" />
+            <TextBlock x:Name="SpeakerHotkeyHint" Text="{DynamicResource UiShortcutHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,6,0,10" />
             <Grid Margin="0,0,0,8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -199,7 +199,7 @@
       </Grid>
       </ScrollViewer>
     </TabItem>
-    <TabItem>
+    <TabItem x:Name="ExpanderTab">
       <TabItem.Header><Button Content="Text Expander" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click"/></TabItem.Header>
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
@@ -211,9 +211,7 @@
               </WrapPanel>
               <WrapPanel Margin="0,10,0,0">
                 <CheckBox x:Name="EnableQuickInsert" Content="{DynamicResource UiQuickEnable}" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                <ComboBox x:Name="QuickHotkey" Width="184" Foreground="White" AutomationProperties.Name="{DynamicResource UiQuickHotkey}">
-                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Foreground="White" Text="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
-                </ComboBox>
+                <Button Content="{DynamicResource UiManageHotkeys}" Click="OpenHotkeys" Padding="10,6"/>
                 <TextBlock x:Name="QuickStatus" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="12,0,0,0" FontSize="12"/>
               </WrapPanel>
               <Grid Margin="0,12,0,0">
@@ -277,6 +275,135 @@
             </StackPanel>
           </Grid>
           <TextBlock x:Name="ExpansionStatus" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}"/>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+    <TabItem x:Name="ClipboardTab">
+      <TabItem.Header><Button Content="{DynamicResource UiClipboard}" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click"/></TabItem.Header>
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="14">
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="{DynamicResource UiApply}" x:Name="SaveClipboardButton" Click="ApplyClipboard" Padding="14,6"/>
+              <WrapPanel VerticalAlignment="Center">
+                <CheckBox x:Name="EnableHistory" Content="{DynamicResource UiClipEnable}" Margin="0,0,15,0"/>
+                <CheckBox x:Name="EnableClipboardPopup" Content="{DynamicResource UiClipPopup}" Margin="0,0,8,0"/>
+                <Button x:Name="ClipShortcut" Click="OpenHotkeys" Padding="6,2" FontSize="11" ToolTip="{DynamicResource UiManageHotkeys}"/>
+              </WrapPanel>
+            </DockPanel>
+            <TextBlock Text="{DynamicResource UiClipHint}" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,9"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/></Grid.ColumnDefinitions>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="{DynamicResource UiClipExclude}" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="ClipExclusions" ToolTip="example.exe, other.exe"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="{DynamicResource UiClipExpiry}" FontSize="12" Margin="0,0,0,4"/>
+                <ComboBox x:Name="ClipExpiry" Foreground="White"/>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="1" Margin="0,12,0,10">
+          <Button DockPanel.Dock="Right" Content="{DynamicResource UiClipClear}" Click="ClearClips" Margin="10,0,0,0" Padding="12,6"/>
+          <TextBlock Text="{DynamicResource UiSearchClips}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+          <TextBox x:Name="ClipQuery" IsUndoEnabled="False" MaxLength="128" TextChanged="ClipQueryChanged" AutomationProperties.Name="{DynamicResource UiSearchClips}"/>
+        </DockPanel>
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="11*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="10*"/></Grid.ColumnDefinitions>
+          <ListBox x:Name="ClipList" ItemTemplate="{StaticResource ClipTemplate}" Background="{StaticResource Panel}"
+                   BorderBrush="{StaticResource Stroke}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   SelectionChanged="ClipSelected" VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <EventSetter Event="MouseDoubleClick" Handler="CopySelectedClip"/>
+                <Setter Property="Template">
+                  <Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Row" Background="Transparent" Padding="7,8" CornerRadius="4"><ContentPresenter/></Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource PanelRaised}"/></Trigger>
+                      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#283E5E"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate></Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+          </ListBox>
+          <TextBlock x:Name="ClipEmpty" TextAlignment="Center" TextWrapping="Wrap" Margin="12" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{StaticResource TextMuted}"/>
+          <DockPanel Grid.Column="2">
+            <WrapPanel x:Name="ClipActions" DockPanel.Dock="Bottom" Margin="0,4,0,0">
+              <Button Content="{DynamicResource UiCopyClip}" Background="#3977D5" BorderBrush="#3977D5" Click="CopySelectedClip" Padding="10,6" Margin="0,4,5,0"/>
+              <Button x:Name="PinClipButton" Click="TogglePin" Padding="10,6" Margin="0,4,5,0"/>
+              <Button Content="{DynamicResource UiRemove}" Click="RemoveClip" Padding="10,6" Margin="0,4,5,0"/>
+              <Button x:Name="ClipToSnippet" Content="{DynamicResource UiClipSnippet}" Click="CreateClipSnippet" Padding="10,6" Margin="0,4,0,0"/>
+            </WrapPanel>
+            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8" Padding="10">
+              <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <TextBlock Text="{Binding SelectedItem.PreviewText, ElementName=ClipList}" TextWrapping="Wrap"/>
+                </ScrollViewer>
+                <Image Source="{Binding SelectedItem.Image, ElementName=ClipList}" Stretch="Uniform" IsHitTestVisible="False"/>
+              </Grid>
+            </Border>
+          </DockPanel>
+        </Grid>
+        <TextBlock Grid.Row="3" x:Name="ClipStatus" Margin="0,9,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+      </Grid>
+    </TabItem>
+    <TabItem>
+      <TabItem.Header><Button Content="{DynamicResource UiColors}" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click"/></TabItem.Header>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <DockPanel>
+            <Button Content="{DynamicResource UiPickColor}" Click="PickColor" Background="#3977D5" BorderBrush="#3977D5" DockPanel.Dock="Left"/>
+            <Button x:Name="ColorShortcut" Click="OpenHotkeys" HorizontalAlignment="Left" Margin="10,0,0,0" ToolTip="{DynamicResource UiManageHotkeys}"/>
+          </DockPanel>
+          <TextBlock Text="{DynamicResource UiColorHint}" Foreground="{StaticResource TextMuted}" Margin="0,10,0,18" TextWrapping="Wrap"/>
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="18">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+              <Border x:Name="ColorPreview" Background="{StaticResource PanelRaised}" CornerRadius="8" MinHeight="150"/>
+              <TextBlock x:Name="ColorEmpty" Grid.Column="1" Margin="22,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource UiColorEmpty}"/>
+              <StackPanel x:Name="ColorValues" Visibility="Collapsed" Grid.Column="1" Margin="22,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource UiColorCopy}" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                <Button x:Name="ColorHex" Click="CopyColorValue" FontFamily="Consolas" FontSize="18"/>
+                <Button x:Name="ColorRgb" Click="CopyColorValue" FontFamily="Consolas" FontSize="16" Margin="0,7,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <TextBlock Text="{DynamicResource UiRecentColors}" FontSize="16" FontWeight="SemiBold" Margin="0,20,0,10"/>
+          <WrapPanel x:Name="RecentColors"/>
+          <TextBlock x:Name="ColorStatus" Margin="0,10,0,0" Foreground="{StaticResource TextMuted}"/>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+    <TabItem x:Name="HotkeysTab">
+      <TabItem.Header><Button Content="{DynamicResource UiHotkeys}" Style="{StaticResource TabHeaderButtonStyle}" Click="TabHeaderButton_Click"/></TabItem.Header>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="HotkeyPanel">
+          <TextBlock Text="{DynamicResource UiManageHotkeys}" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="{DynamicResource UiHotkeyHint}" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,5,0,15"/>
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Padding="16">
+            <StackPanel>
+              <Grid Margin="0,0,0,5">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="162"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource UiHotkeyAction}" Foreground="{StaticResource TextMuted}"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource UiModifiers}" Foreground="{StaticResource TextMuted}"/>
+                <TextBlock Grid.Column="2" Text="{DynamicResource UiKey}" Foreground="{StaticResource TextMuted}"/>
+              </Grid>
+              <ItemsControl x:Name="HotkeyRows" ItemTemplate="{StaticResource HotkeyRowTemplate}"/>
+            </StackPanel>
+          </Border>
+          <TextBlock Text="{DynamicResource UiHotkeyHelp}" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,12,0,16"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{DynamicResource UiApply}" Click="SaveHotkeys" Background="#3977D5" BorderBrush="#3977D5" MinWidth="100"/>
+            <Button HorizontalAlignment="Left" Content="{DynamicResource UiResetKeys}" Click="ResetHotkeys"/>
+          </DockPanel>
+          <TextBlock x:Name="HotkeyStatus" Margin="0,12,0,0" TextWrapping="Wrap"/>
         </StackPanel>
       </ScrollViewer>
     </TabItem>

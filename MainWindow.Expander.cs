@@ -7,23 +7,20 @@ namespace GrawlixUtility;
 public partial class MainWindow
 {
     private ExpansionHook? _expansionHook;
-    private QuickHotkeyRegistration? _quickRegistration;
+    private bool QuickInsertActive => _hotkeys?.IsActive(HotkeyAction.QuickInsert) == true;
     private QuickInsertWindow? _picker;
     private readonly List<string> _recentInserts = [];
 
-    private QuickHotkeyRegistration RegisterQuickInsert(ExpansionOptions options) =>
-        new(new WindowInteropHelper(this).Handle, options.QuickInsertHotkey, OpenQuickInsert);
-
     private void UpdateQuickStatus()
     {
-        QuickStatus.Text = _quickRegistration != null
+        QuickStatus.Text = QuickInsertActive
             ? Ui.Text("Active", "Zapnuté") + " · " + _settings.Expander.QuickInsertHotkey
             : _settings.Expander.QuickInsertEnabled ? Ui.Text("Hotkey unavailable", "Skratka nie je dostupná") : "";
     }
 
     private void OpenQuickInsert()
     {
-        if (_closing || _picker != null || _quickRegistration == null) return;
+        if (_closing || _picker != null || !QuickInsertActive) return;
         try
         {
             var options = _settings.Expander;
@@ -53,7 +50,7 @@ public partial class MainWindow
             // Let the picker close and Windows finish transferring keyboard focus.
             await Task.Delay(35);
             for (int i = 0; i < 20 && InsertTarget.ModifiersDown; i++) await Task.Delay(20);
-            if (_closing || _picker != null || _quickRegistration == null) return;
+            if (_closing || _picker != null || !QuickInsertActive) return;
             if (!restored || !target.Insert(snippet.Expand(DateTime.Now), rules))
             {
                 NotifyInsertFailure();
@@ -89,21 +86,11 @@ public partial class MainWindow
         ExpansionSettings.IsEnabled = SnippetEditor.IsEnabled = !_store.SavingBlocked;
         ExpansionEnabled.IsChecked = options.Enabled;
         EnableQuickInsert.IsChecked = options.QuickInsertEnabled;
-        QuickHotkey.ItemsSource = QuickHotkeyRegistration.Names;
-        QuickHotkey.SelectedItem = options.QuickInsertHotkey;
-        if (QuickHotkey.SelectedIndex < 0) QuickHotkey.SelectedIndex = 0;
         AfterSpace.IsChecked = options.AfterSpace;
         ExpansionPrefix.Text = options.Prefix;
         ExpansionExclusions.Text = options.Exclusions;
         ReloadFolders(null, null);
         if (_store.SavingBlocked) return;
-        if (options.QuickInsertEnabled)
-            SourceInitialized += (_, _) =>
-            {
-                try { _quickRegistration = RegisterQuickInsert(options); }
-                catch (Exception ex) { ExpansionError(ex); }
-                UpdateQuickStatus();
-            };
         try
         {
             if (options.Enabled && options.Snippets.Count > 0)
@@ -137,31 +124,22 @@ public partial class MainWindow
     {
         var previous = _settings.Expander;
         ExpansionHook? replacement = null;
-        QuickHotkeyRegistration? registration = null;
         ExpansionRules rules;
         bool active = next.Enabled && next.Snippets.Count > 0;
         try
         {
             rules = new ExpansionRules(next);
-            if (applyHotkey && next.QuickInsertEnabled &&
-                (_quickRegistration == null || next.QuickInsertHotkey != previous.QuickInsertHotkey))
-                registration = RegisterQuickInsert(next);
             if (active && _expansionHook == null) replacement = new ExpansionHook(rules);
             _settings.Expander = next;
-            SaveSettings();
+            if (applyHotkey) ApplyBindings(SaveSettings);
+            else SaveSettings();
         }
         catch (Exception ex)
         {
             _settings.Expander = previous;
             replacement?.Dispose();
-            registration?.Dispose();
             ExpansionError(ex);
             return false;
-        }
-        if (!next.QuickInsertEnabled || registration != null)
-        {
-            _quickRegistration?.Dispose();
-            _quickRegistration = registration;
         }
         if (active && _expansionHook != null)
             _expansionHook.UpdateRules(rules);
@@ -180,16 +158,18 @@ public partial class MainWindow
         {
             Enabled = ExpansionEnabled.IsChecked == true,
             QuickInsertEnabled = EnableQuickInsert.IsChecked == true,
-            QuickInsertHotkey = (string)QuickHotkey.SelectedItem,
             AfterSpace = AfterSpace.IsChecked == true,
             Prefix = ExpansionPrefix.Text,
             Exclusions = ExpansionExclusions.Text
         };
-        if (!CommitExpander(next, applyHotkey: true))
+        bool updateKeys = next.QuickInsertEnabled != _settings.Expander.QuickInsertEnabled ||
+            (next.QuickInsertEnabled && !QuickInsertActive);
+        if (!CommitExpander(next, applyHotkey: updateKeys))
         {
             ExpansionStatus.BringIntoView();
             return;
         }
+        if (updateKeys) LoadHotkeyRows();
         RefreshFolderLabels();
     }
 

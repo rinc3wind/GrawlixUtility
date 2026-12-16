@@ -1,58 +1,9 @@
 using System.Runtime.InteropServices;
-using System.Windows.Interop;
 using static GrawlixUtility.KeyboardNative;
 using Point = System.Drawing.Point;
 using Rectangle = System.Drawing.Rectangle;
 
 namespace GrawlixUtility;
-
-internal sealed class QuickHotkeyRegistration : IDisposable
-{
-    private static readonly Dictionary<string, (uint Modifiers, uint Key)> Choices = new()
-    {
-        ["Ctrl + Space"] = (2, 0x20),
-        ["Ctrl + Shift + Space"] = (6, 0x20),
-        ["Alt + Shift + Space"] = (5, 0x20),
-        ["Ctrl + Shift + V"] = (6, 0x56),
-        ["Ctrl + Alt + Q"] = (3, 0x51)
-    };
-
-    internal static IEnumerable<string> Names => Choices.Keys;
-    private readonly HwndSource _source;
-    private readonly int _id;
-    private readonly Action _open;
-
-    internal QuickHotkeyRegistration(nint handle, string name, Action open)
-    {
-        _source = HwndSource.FromHwnd(handle) ?? throw new InvalidOperationException();
-        _open = open;
-        _id = 0x4700 + Choices.Keys.ToList().IndexOf(name);
-        if (!Choices.TryGetValue(name, out var gesture) ||
-            !RegisterHotKey(handle, _id, gesture.Modifiers | 0x4000, gesture.Key)) // MOD_NOREPEAT
-            throw new ArgumentException(Ui.Text($"{name} is unavailable. Choose another hotkey.",
-                $"Skratka {name} nie je dostupná. Vyberte inú."));
-        _source.AddHook(Receive);
-    }
-
-    private nint Receive(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
-    {
-        if (message == 0x0312 && wParam == _id)
-        {
-            handled = true;
-            _open();
-        }
-        return 0;
-    }
-
-    public void Dispose()
-    {
-        _source.RemoveHook(Receive);
-        UnregisterHotKey(_source.Handle, _id);
-    }
-
-    [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint handle, int id, uint modifiers, uint key);
-    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint handle, int id);
-}
 
 internal sealed record InsertTarget(nint Window, nint Focus, uint ThreadId, uint ProcessId, Rectangle Anchor)
 {
@@ -84,11 +35,26 @@ internal sealed record InsertTarget(nint Window, nint Focus, uint ThreadId, uint
     internal bool Insert(string text, ExpansionRules rules)
     {
         var keys = ExpansionHook.BuildInput(0, text);
+        return CanInsert(rules) && SendInput((uint)keys.Length, keys, Marshal.SizeOf<Input>()) == keys.Length;
+    }
+
+    internal bool CanInsert(ExpansionRules rules)
+    {
         var info = new GuiInfo { Size = Marshal.SizeOf<GuiInfo>() };
         if (GetWindowThreadProcessId(Window, out var pid) != ThreadId || pid != ProcessId ||
             !IsAllowedTarget(Focus, pid, rules) || !GetGUIThreadInfo(ThreadId, ref info) ||
             info.Focus != Focus || ModifiersDown || GetForegroundWindow() != Window) return false;
-        return SendInput((uint)keys.Length, keys, Marshal.SizeOf<Input>()) == keys.Length;
+        return true;
+    }
+
+    internal static Input[] PasteKeys() =>
+        [new(0, 0x11, 0), new(0, 0x56, 0), new(2, 0x56, 0), new(2, 0x11, 0)];
+
+    internal bool Paste(uint sequence, ExpansionRules rules)
+    {
+        var keys = PasteKeys();
+        return CanInsert(rules) && ClipboardListener.Sequence == sequence &&
+            SendInput((uint)keys.Length, keys, Marshal.SizeOf<Input>()) == keys.Length;
     }
 
     [DllImport("user32.dll")] private static extern bool ClientToScreen(nint window, ref Point point);

@@ -11,9 +11,25 @@ namespace GrawlixUtility;
 internal partial class QuickInsertWindow : Window
 {
     private readonly List<InsertResult> _rows;
+    private readonly ClipboardHistory? _history;
     private readonly Rectangle _anchor;
     private bool _done;
     internal event Action<Snippet?>? Finished;
+    internal event Action<Clip?>? ClipChosen;
+    internal void CloseIfClipboard()
+    {
+        if (_history != null && !_done) Finish(null);
+    }
+
+    internal QuickInsertWindow(ClipboardHistory history, Rectangle anchor) : this(new List<InsertResult>(), anchor)
+    {
+        _history = history;
+        Title = (string)FindResource("UiClipboard");
+        Query.SetResourceReference(System.Windows.Automation.AutomationProperties.NameProperty, "UiSearchClips");
+        Placeholder.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "UiSearchClips");
+        Results.ItemTemplate = (DataTemplate)FindResource("ClipTemplate");
+        Filter();
+    }
 
     internal QuickInsertWindow(List<InsertResult> rows, Rectangle anchor)
     {
@@ -54,13 +70,13 @@ internal partial class QuickInsertWindow : Window
 
     private void Filter()
     {
-        var items = InsertResult.Search(_rows, Query.Text);
         Placeholder.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Results.ItemsSource = items;
-        CountLabel.Text = $"{items.Count} / {_rows.Count}";
-        Empty.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, _rows.Count == 0 ? "UiQuickAdd" : "UiQuickEmpty");
-        Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (items.Count > 0) Select(0);
+        Results.ItemsSource = _history != null ? _history.Search(Query.Text) : InsertResult.Search(_rows, Query.Text);
+        CountLabel.Text = $"{Results.Items.Count} / {_history?.Items.Count ?? _rows.Count}";
+        Empty.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, _history != null ? "UiNoClips" :
+            _rows.Count == 0 ? "UiQuickAdd" : "UiQuickEmpty");
+        Empty.Visibility = Results.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (Results.Items.Count > 0) Select(0);
     }
 
     private void Select(int index)
@@ -79,7 +95,7 @@ internal partial class QuickInsertWindow : Window
             case Key.Down: Select(Results.SelectedIndex + 1); break;
             case Key.Tab:
             case Key.Enter:
-                if (Results.SelectedItem is InsertResult row) Finish(row.Item);
+                if (Results.SelectedItem != null) Finish(Results.SelectedItem);
                 break;
             default: return;
         }
@@ -88,18 +104,19 @@ internal partial class QuickInsertWindow : Window
 
     private void ChooseRow(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: InsertResult row })
+        if (sender is FrameworkElement { DataContext: InsertResult or GrawlixUtility.Clip } row)
         {
             e.Handled = true;
-            Finish(row.Item);
+            Finish(row.DataContext);
         }
     }
 
-    private void Finish(Snippet? snippet)
+    private void Finish(object? selected)
     {
         if (_done) return;
         _done = true;
-        Finished?.Invoke(snippet);
+        if (_history != null) ClipChosen?.Invoke(selected as Clip);
+        else Finished?.Invoke((selected as InsertResult)?.Item);
         Close();
     }
 
